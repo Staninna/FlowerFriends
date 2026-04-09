@@ -1,0 +1,27 @@
+package com.staninna.flowerfriends.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.staninna.flowerfriends.domain.model.FlowerType
+import com.staninna.flowerfriends.domain.model.PreferredContactMethod
+
+@Entity(tableName = "friends")
+data class FriendEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val nickname: String?,
+    val flowerType: FlowerType,
+    val seeEveryDays: Int,
+    val health: Double,
+    val healthUpdatedAt: String,
+    val phoneNumber: String?,
+    val email: String?,
+    val address: String?,
+    val birthday: String?,
+    val preferredContactMethod: PreferredContactMethod?,
+    val lastInPersonAt: String?,
+    val plannedDate: String?,
+    val planNote: String,
+    val lastChattedAt: String?,
+    val lastWaterWeekStartKey: String?,
+)
