@@ -1,11 +1,11 @@
 package com.staninna.flowerfriends.data
 
-import com.staninna.flowerfriends.data.local.entity.FriendEntity
+import com.staninna.flowerfriends.data.local.entity.BloomEntity
 import com.staninna.flowerfriends.data.local.entity.InteractionEntity
-import com.staninna.flowerfriends.domain.model.Friend
+import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.Interaction
 
-fun FriendEntity.toDomain(): Friend = Friend(
+fun BloomEntity.toDomain(): Bloom = Bloom(
     id = id,
     name = name,
     nickname = nickname,
@@ -25,7 +25,7 @@ fun FriendEntity.toDomain(): Friend = Friend(
     lastWaterWeekStartKey = lastWaterWeekStartKey,
 )
 
-fun Friend.toEntity(): FriendEntity = FriendEntity(
+fun Bloom.toEntity(): BloomEntity = BloomEntity(
     id = id,
     name = name,
     nickname = nickname,
@@ -47,7 +47,7 @@ fun Friend.toEntity(): FriendEntity = FriendEntity(
 
 fun Interaction.toEntity(): InteractionEntity = InteractionEntity(
     id = id,
-    friendId = friendId,
+    bloomId = bloomId,
     type = type,
     happenedAt = happenedAt,
     note = note,

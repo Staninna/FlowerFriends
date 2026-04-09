@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.staninna.flowerfriends.FlowerFriendsApplication
-import com.staninna.flowerfriends.data.repository.FriendRepository
+import com.staninna.flowerfriends.data.repository.BloomRepository
 import com.staninna.flowerfriends.ui.garden.GardenScreen
 import com.staninna.flowerfriends.ui.garden.GardenViewModel
 
@@ -16,16 +16,16 @@ fun FlowerFriendsApp() {
     val app = context.applicationContext as FlowerFriendsApplication
     val gardenViewModel: GardenViewModel = viewModel(
         factory = GardenViewModel.factory(
-            repository = FriendRepository(app.database),
+            repository = BloomRepository(app.database),
         ),
     )
-    val friends by gardenViewModel.friends.collectAsState()
+    val blooms by gardenViewModel.blooms.collectAsState()
     GardenScreen(
-        friends = friends,
+        blooms = blooms,
         onWaterThisWeek = gardenViewModel::waterThisWeek,
-        onAddFriend = gardenViewModel::addFriend,
-        onUpdateFriend = gardenViewModel::updateFriend,
-        onDeleteFriend = gardenViewModel::deleteFriend,
+        onAddBloom = gardenViewModel::addBloom,
+        onUpdateBloom = gardenViewModel::updateBloom,
+        onDeleteBloom = gardenViewModel::deleteBloom,
         onSavePlan = gardenViewModel::savePlan,
         onClearPlan = gardenViewModel::clearPlan,
         onCompleteFertilize = gardenViewModel::completeFertilize,

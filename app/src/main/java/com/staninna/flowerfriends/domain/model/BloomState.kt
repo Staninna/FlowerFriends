@@ -1,6 +1,6 @@
 package com.staninna.flowerfriends.domain.model
 
-enum class FriendState {
+enum class BloomState {
     HEALTHY,
     DRY,
     WILTED,

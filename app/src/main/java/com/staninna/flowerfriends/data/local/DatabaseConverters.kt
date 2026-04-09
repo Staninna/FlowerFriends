@@ -2,7 +2,7 @@ package com.staninna.flowerfriends.data.local
 
 import androidx.room.TypeConverter
 import com.staninna.flowerfriends.domain.model.FlowerType
-import com.staninna.flowerfriends.domain.model.FriendState
+import com.staninna.flowerfriends.domain.model.BloomState
 import com.staninna.flowerfriends.domain.model.InteractionType
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 
@@ -14,10 +14,10 @@ class DatabaseConverters {
     fun fromFlowerType(value: FlowerType): String = value.name
 
     @TypeConverter
-    fun toFriendState(value: String): FriendState = FriendState.valueOf(value)
+    fun toBloomState(value: String): BloomState = BloomState.valueOf(value)
 
     @TypeConverter
-    fun fromFriendState(value: FriendState): String = value.name
+    fun fromBloomState(value: BloomState): String = value.name
 
     @TypeConverter
     fun toInteractionType(value: String): InteractionType = InteractionType.valueOf(value)

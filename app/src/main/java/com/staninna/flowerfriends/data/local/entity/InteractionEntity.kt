@@ -10,17 +10,17 @@ import com.staninna.flowerfriends.domain.model.InteractionType
     tableName = "interactions",
     foreignKeys = [
         ForeignKey(
-            entity = FriendEntity::class,
+            entity = BloomEntity::class,
             parentColumns = ["id"],
-            childColumns = ["friendId"],
+            childColumns = ["bloomId"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("friendId")],
+    indices = [Index("bloomId")],
 )
 data class InteractionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val friendId: Long,
+    val bloomId: Long,
     val type: InteractionType,
     val happenedAt: Long,
     val note: String,

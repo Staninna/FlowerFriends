@@ -38,7 +38,7 @@ import com.staninna.flowerfriends.ui.theme.SkyBottom
 import com.staninna.flowerfriends.ui.theme.SkyTop
 
 @Composable
-fun EditFriendScreen(
+fun EditBloomScreen(
     onSave: (name: String, flowerType: FlowerType, intervalDays: Int, notes: String) -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
@@ -60,7 +60,7 @@ fun EditFriendScreen(
         ) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Plant new friend",
+                text = "Plant new bloom",
                 style = MaterialTheme.typography.headlineMedium,
                 color = Ink,
             )
@@ -149,7 +149,7 @@ fun EditFriendScreen(
                         ),
                         contentPadding = PaddingValues(vertical = 14.dp),
                     ) {
-                        Text("Plant friend")
+                        Text("Plant bloom")
                     }
                 }
             }

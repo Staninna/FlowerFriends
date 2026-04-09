@@ -1,53 +1,53 @@
 package com.staninna.flowerfriends.data.repository
 
 import androidx.room.withTransaction
-import com.staninna.flowerfriends.data.bootstrap.buildSeedFriends
+import com.staninna.flowerfriends.data.bootstrap.buildSeedBlooms
 import com.staninna.flowerfriends.data.local.AppDatabase
 import com.staninna.flowerfriends.data.toDomain
 import com.staninna.flowerfriends.data.toEntity
-import com.staninna.flowerfriends.domain.BudCare
+import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.FlowerType
-import com.staninna.flowerfriends.domain.model.Friend
+import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
-class FriendRepository(
+class BloomRepository(
     private val database: AppDatabase,
 ) {
-    private val friendDao = database.friendDao()
+    private val bloomDao = database.bloomDao()
 
-    fun observeFriends(): Flow<List<Friend>> = friendDao.observeFriends().map { entities ->
+    fun observeBlooms(): Flow<List<Bloom>> = bloomDao.observeBlooms().map { entities ->
         val today = LocalDate.now()
         entities
             .map { it.toDomain() }
-            .map { BudCare.reconcile(it, today) }
+            .map { BloomCare.reconcile(it, today) }
             .sortedBy { it.health }
     }
 
     suspend fun seedIfEmpty() {
-        if (friendDao.count() > 0) return
+        if (bloomDao.count() > 0) return
 
-        val today = BudCare.todayKey()
-        friendDao.insertAll(
-            buildSeedFriends(today).map { it.toEntity() },
+        val today = BloomCare.todayKey()
+        bloomDao.insertAll(
+            buildSeedBlooms(today).map { it.toEntity() },
         )
     }
 
     suspend fun refreshHealth() {
         val today = LocalDate.now()
         database.withTransaction {
-            friendDao.getAll().forEach { entity ->
-                val refreshed = BudCare.reconcile(entity.toDomain(), today).toEntity()
+            bloomDao.getAll().forEach { entity ->
+                val refreshed = BloomCare.reconcile(entity.toDomain(), today).toEntity()
                 if (refreshed.health != entity.health || refreshed.healthUpdatedAt != entity.healthUpdatedAt) {
-                    friendDao.update(refreshed)
+                    bloomDao.update(refreshed)
                 }
             }
         }
     }
 
-    suspend fun addFriend(
+    suspend fun addBloom(
         name: String,
         nickname: String?,
         flowerType: FlowerType,
@@ -58,9 +58,9 @@ class FriendRepository(
         birthday: String?,
         preferredContactMethod: PreferredContactMethod?,
     ) {
-        val today = BudCare.todayKey()
-        friendDao.insert(
-            Friend(
+        val today = BloomCare.todayKey()
+        bloomDao.insert(
+            Bloom(
                 id = 0,
                 name = name,
                 nickname = nickname,
@@ -82,8 +82,8 @@ class FriendRepository(
         )
     }
 
-    suspend fun updateFriend(
-        friendId: Long,
+    suspend fun updateBloom(
+        bloomId: Long,
         name: String,
         nickname: String?,
         flowerType: FlowerType,
@@ -95,8 +95,8 @@ class FriendRepository(
         preferredContactMethod: PreferredContactMethod?,
     ) {
         database.withTransaction {
-            val current = friendDao.getFriend(friendId)?.toDomain() ?: return@withTransaction
-            friendDao.update(
+            val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
+            bloomDao.update(
                 current.copy(
                     name = name,
                     nickname = nickname,
@@ -112,22 +112,22 @@ class FriendRepository(
         }
     }
 
-    suspend fun deleteFriend(friendId: Long) {
-        friendDao.delete(friendId)
+    suspend fun deleteBloom(bloomId: Long) {
+        bloomDao.delete(bloomId)
     }
 
-    suspend fun waterThisWeek(friendId: Long) {
+    suspend fun waterThisWeek(bloomId: Long) {
         val today = LocalDate.now()
         database.withTransaction {
-            val current = friendDao.getFriend(friendId)?.toDomain() ?: return@withTransaction
-            friendDao.update(BudCare.waterThisWeek(current, today).toEntity())
+            val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
+            bloomDao.update(BloomCare.waterThisWeek(current, today).toEntity())
         }
     }
 
-    suspend fun savePlan(friendId: Long, plannedDate: String, note: String) {
+    suspend fun savePlan(bloomId: Long, plannedDate: String, note: String) {
         database.withTransaction {
-            val current = friendDao.getFriend(friendId)?.toDomain() ?: return@withTransaction
-            friendDao.update(
+            val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
+            bloomDao.update(
                 current.copy(
                     plannedDate = plannedDate,
                     planNote = note,
@@ -136,10 +136,10 @@ class FriendRepository(
         }
     }
 
-    suspend fun clearPlan(friendId: Long) {
+    suspend fun clearPlan(bloomId: Long) {
         database.withTransaction {
-            val current = friendDao.getFriend(friendId)?.toDomain() ?: return@withTransaction
-            friendDao.update(
+            val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
+            bloomDao.update(
                 current.copy(
                     plannedDate = null,
                     planNote = "",
@@ -148,11 +148,11 @@ class FriendRepository(
         }
     }
 
-    suspend fun completeFertilize(friendId: Long) {
+    suspend fun completeFertilize(bloomId: Long) {
         val today = LocalDate.now()
         database.withTransaction {
-            val current = friendDao.getFriend(friendId)?.toDomain() ?: return@withTransaction
-            friendDao.update(BudCare.completeFertilize(current, today).toEntity())
+            val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
+            bloomDao.update(BloomCare.completeFertilize(current, today).toEntity())
         }
     }
 }

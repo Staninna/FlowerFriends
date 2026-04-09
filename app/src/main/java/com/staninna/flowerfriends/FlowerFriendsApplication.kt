@@ -9,7 +9,7 @@ class FlowerFriendsApplication : Application() {
         Room.databaseBuilder(
             applicationContext,
             AppDatabase::class.java,
-            "flower-friends.db",
+            "flower-blooms.db",
         ).fallbackToDestructiveMigration(dropAllTables = true).build()
     }
 }

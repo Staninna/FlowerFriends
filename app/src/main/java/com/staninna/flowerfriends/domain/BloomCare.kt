@@ -1,6 +1,6 @@
 package com.staninna.flowerfriends.domain
 
-import com.staninna.flowerfriends.domain.model.Friend
+import com.staninna.flowerfriends.domain.model.Bloom
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -20,7 +20,7 @@ data class IntervalParts(
     val everyDays: Int,
 )
 
-object BudCare {
+object BloomCare {
     fun localDateKey(date: LocalDate): String = date.format(LocalDateFormatter)
 
     fun parseLocalDateKey(value: String?): LocalDate? {
@@ -60,25 +60,25 @@ object BudCare {
         return clampHealth(health - lost) to localDateKey(at)
     }
 
-    fun reconcile(friend: Friend, at: LocalDate): Friend {
+    fun reconcile(bloom: Bloom, at: LocalDate): Bloom {
         val (health, updatedAt) = healthAfterDecay(
-            health = friend.health,
-            healthUpdatedAt = friend.healthUpdatedAt,
-            seeEveryDays = friend.seeEveryDays,
+            health = bloom.health,
+            healthUpdatedAt = bloom.healthUpdatedAt,
+            seeEveryDays = bloom.seeEveryDays,
             at = at,
         )
-        return friend.copy(
+        return bloom.copy(
             health = health,
             healthUpdatedAt = updatedAt,
         )
     }
 
-    fun waterThisWeek(friend: Friend, at: LocalDate): Friend {
-        if (isWaterAlreadyLoggedThisWeek(friend.lastWaterWeekStartKey, at)) return friend
+    fun waterThisWeek(bloom: Bloom, at: LocalDate): Bloom {
+        if (isWaterAlreadyLoggedThisWeek(bloom.lastWaterWeekStartKey, at)) return bloom
 
         val dayKey = localDateKey(at)
-        return reconcile(friend, at).copy(
-            health = clampHealth(friend.health + WaterThisWeekPoints),
+        return reconcile(bloom, at).copy(
+            health = clampHealth(bloom.health + WaterThisWeekPoints),
             healthUpdatedAt = dayKey,
             lastChattedAt = dayKey,
             lastWaterWeekStartKey = startOfCalendarWeekKey(at),
@@ -92,12 +92,12 @@ object BudCare {
         return 16.0 + extra
     }
 
-    fun completeFertilize(friend: Friend, at: LocalDate): Friend {
+    fun completeFertilize(bloom: Bloom, at: LocalDate): Bloom {
         val dayKey = localDateKey(at)
-        val reconciled = reconcile(friend, at)
+        val reconciled = reconcile(bloom, at)
         return reconciled.copy(
             health = clampHealth(
-                reconciled.health + fertilizeBoost(friend.lastInPersonAt, friend.seeEveryDays, at),
+                reconciled.health + fertilizeBoost(bloom.lastInPersonAt, bloom.seeEveryDays, at),
             ),
             healthUpdatedAt = dayKey,
             lastInPersonAt = dayKey,

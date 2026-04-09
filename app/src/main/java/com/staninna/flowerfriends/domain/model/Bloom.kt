@@ -1,6 +1,6 @@
 package com.staninna.flowerfriends.domain.model
 
-data class Friend(
+data class Bloom(
     val id: Long,
     val name: String,
     val nickname: String?,

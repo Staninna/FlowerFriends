@@ -3,10 +3,10 @@ package com.staninna.flowerfriends.ui.garden
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.staninna.flowerfriends.data.repository.FriendRepository
-import com.staninna.flowerfriends.domain.BudCare
+import com.staninna.flowerfriends.data.repository.BloomRepository
+import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.FlowerType
-import com.staninna.flowerfriends.domain.model.Friend
+import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,12 +17,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class GardenViewModel(
-    private val repository: FriendRepository,
+    private val repository: BloomRepository,
 ) : ViewModel() {
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
-    val friends: StateFlow<List<Friend>> = repository.observeFriends()
+    val blooms: StateFlow<List<Bloom>> = repository.observeBlooms()
         .catch { throwable ->
             _errorMessage.value = throwable.message ?: "Garden broke."
             emit(emptyList())
@@ -40,14 +40,14 @@ class GardenViewModel(
         }
     }
 
-    fun waterThisWeek(friendId: Long) {
+    fun waterThisWeek(bloomId: Long) {
         viewModelScope.launch {
-            repository.waterThisWeek(friendId)
+            repository.waterThisWeek(bloomId)
             repository.refreshHealth()
         }
     }
 
-    fun addFriend(
+    fun addBloom(
         name: String,
         nickname: String?,
         flowerType: FlowerType,
@@ -59,7 +59,7 @@ class GardenViewModel(
         preferredContactMethod: PreferredContactMethod?,
     ) {
         viewModelScope.launch {
-            repository.addFriend(
+            repository.addBloom(
                 name = name,
                 nickname = nickname,
                 flowerType = flowerType,
@@ -74,8 +74,8 @@ class GardenViewModel(
         }
     }
 
-    fun updateFriend(
-        friendId: Long,
+    fun updateBloom(
+        bloomId: Long,
         name: String,
         nickname: String?,
         flowerType: FlowerType,
@@ -87,8 +87,8 @@ class GardenViewModel(
         preferredContactMethod: PreferredContactMethod?,
     ) {
         viewModelScope.launch {
-            repository.updateFriend(
-                friendId,
+            repository.updateBloom(
+                bloomId,
                 name,
                 nickname,
                 flowerType,
@@ -103,34 +103,34 @@ class GardenViewModel(
         }
     }
 
-    fun deleteFriend(friendId: Long) {
+    fun deleteBloom(bloomId: Long) {
         viewModelScope.launch {
-            repository.deleteFriend(friendId)
+            repository.deleteBloom(bloomId)
         }
     }
 
-    fun savePlan(friendId: Long, plannedDate: String, note: String) {
+    fun savePlan(bloomId: Long, plannedDate: String, note: String) {
         viewModelScope.launch {
-            repository.savePlan(friendId, plannedDate, note)
+            repository.savePlan(bloomId, plannedDate, note)
         }
     }
 
-    fun clearPlan(friendId: Long) {
+    fun clearPlan(bloomId: Long) {
         viewModelScope.launch {
-            repository.clearPlan(friendId)
+            repository.clearPlan(bloomId)
         }
     }
 
-    fun completeFertilize(friendId: Long) {
+    fun completeFertilize(bloomId: Long) {
         viewModelScope.launch {
-            repository.completeFertilize(friendId)
+            repository.completeFertilize(bloomId)
             repository.refreshHealth()
         }
     }
 
-    fun todayKey(): String = BudCare.todayKey()
+    fun todayKey(): String = BloomCare.todayKey()
 
-    fun waterPoints(): Int = BudCare.waterPointsThisWeek()
+    fun waterPoints(): Int = BloomCare.waterPointsThisWeek()
 
     fun refreshHealth() {
         viewModelScope.launch {
@@ -139,7 +139,7 @@ class GardenViewModel(
     }
 
     companion object {
-        fun factory(repository: FriendRepository): ViewModelProvider.Factory =
+        fun factory(repository: BloomRepository): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {

@@ -62,10 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.staninna.flowerfriends.R
-import com.staninna.flowerfriends.domain.BudCare
+import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.IntervalParts
 import com.staninna.flowerfriends.domain.model.FlowerType
-import com.staninna.flowerfriends.domain.model.Friend
+import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import com.staninna.flowerfriends.ui.FlowerCatalog
 import com.staninna.flowerfriends.ui.flowerImageForHealth
@@ -81,25 +81,25 @@ import java.time.LocalDate
 
 @Composable
 fun GardenScreen(
-    friends: List<Friend>,
+    blooms: List<Bloom>,
     onWaterThisWeek: (Long) -> Unit,
-    onAddFriend: (String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?) -> Unit,
-    onUpdateFriend: (Long, String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?) -> Unit,
-    onDeleteFriend: (Long) -> Unit,
+    onAddBloom: (String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?) -> Unit,
+    onUpdateBloom: (Long, String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?) -> Unit,
+    onDeleteBloom: (Long) -> Unit,
     onSavePlan: (Long, String, String) -> Unit,
     onClearPlan: (Long) -> Unit,
     onCompleteFertilize: (Long) -> Unit,
     todayKey: String,
     waterPoints: Int,
 ) {
-    var selectedBudId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var editingBudId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var selectedBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = maxWidth < 430.dp
-        val selectedBud = friends.firstOrNull { it.id == selectedBudId }
-        val editingBud = friends.firstOrNull { it.id == editingBudId }
+        val selectedBloom = blooms.firstOrNull { it.id == selectedBloomId }
+        val editingBloom = blooms.firstOrNull { it.id == editingBloomId }
 
         Box(
             modifier = Modifier
@@ -108,7 +108,7 @@ fun GardenScreen(
         ) {
             if (!compact) {
                 Image(
-                    painter = painterResource(R.drawable.buds_bg),
+                    painter = painterResource(R.drawable.blooms_bg),
                     contentDescription = null,
                     modifier = Modifier.fillMaxWidth(),
                     contentScale = ContentScale.FillWidth,
@@ -134,16 +134,16 @@ fun GardenScreen(
                     GardenHeader(compact = compact)
                 }
 
-                items(items = friends, key = { it.id }) { bud ->
+                items(items = blooms, key = { it.id }) { bloom ->
                     FlowerTile(
-                        bud = bud,
+                        bloom = bloom,
                         compact = compact,
-                        onOpen = { selectedBudId = bud.id },
+                        onOpen = { selectedBloomId = bloom.id },
                     )
                 }
 
                 item {
-                    AddBudTile(
+                    AddBloomTile(
                         compact = compact,
                         onClick = { showAddDialog = true },
                     )
@@ -151,51 +151,51 @@ fun GardenScreen(
             }
         }
 
-        if (selectedBud != null) {
+        if (selectedBloom != null) {
             CareDialog(
-                bud = selectedBud,
+                bloom = selectedBloom,
                 compact = compact,
                 todayKey = todayKey,
                 waterPoints = waterPoints,
-                onDismiss = { selectedBudId = null },
+                onDismiss = { selectedBloomId = null },
                 onEdit = {
-                    selectedBudId = null
-                    editingBudId = selectedBud.id
+                    selectedBloomId = null
+                    editingBloomId = selectedBloom.id
                 },
-                onWaterThisWeek = { onWaterThisWeek(selectedBud.id) },
-                onSavePlan = { date, note -> onSavePlan(selectedBud.id, date, note) },
-                onClearPlan = { onClearPlan(selectedBud.id) },
-                onCompleteFertilize = { onCompleteFertilize(selectedBud.id) },
+                onWaterThisWeek = { onWaterThisWeek(selectedBloom.id) },
+                onSavePlan = { date, note -> onSavePlan(selectedBloom.id, date, note) },
+                onClearPlan = { onClearPlan(selectedBloom.id) },
+                onCompleteFertilize = { onCompleteFertilize(selectedBloom.id) },
             )
         }
 
         if (showAddDialog) {
-            AddEditBudDialog(
-                title = "Add a bud",
+            AddEditBloomDialog(
+                title = "Add a bloom",
                 compact = compact,
-                initialBud = null,
+                initialBloom = null,
                 onDismiss = { showAddDialog = false },
                 onSave = { name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod ->
-                    onAddFriend(name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod)
+                    onAddBloom(name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod)
                     showAddDialog = false
                 },
                 onDelete = null,
             )
         }
 
-        if (editingBud != null) {
-            AddEditBudDialog(
-                title = "Edit bud",
+        if (editingBloom != null) {
+            AddEditBloomDialog(
+                title = "Edit bloom",
                 compact = compact,
-                initialBud = editingBud,
-                onDismiss = { editingBudId = null },
+                initialBloom = editingBloom,
+                onDismiss = { editingBloomId = null },
                 onSave = { name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod ->
-                    onUpdateFriend(editingBud.id, name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod)
-                    editingBudId = null
+                    onUpdateBloom(editingBloom.id, name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod)
+                    editingBloomId = null
                 },
                 onDelete = {
-                    onDeleteFriend(editingBud.id)
-                    editingBudId = null
+                    onDeleteBloom(editingBloom.id)
+                    editingBloomId = null
                 },
             )
         }
@@ -208,14 +208,14 @@ private fun GardenHeader(
 ) {
     Column(modifier = Modifier.padding(bottom = if (compact) 4.dp else 8.dp)) {
         Text(
-            text = "buds ✿",
+            text = "blooms ✿",
             style = if (compact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
             color = Sage,
             fontFamily = FontFamily.Cursive,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Plant friends as flowers. Water chats. Fertilize hangouts.",
+            text = "Plant blooms as flowers. Water chats. Fertilize hangouts.",
             style = MaterialTheme.typography.bodyLarge,
             color = Sage.copy(alpha = 0.92f),
         )
@@ -224,11 +224,11 @@ private fun GardenHeader(
 
 @Composable
 private fun FlowerTile(
-    bud: Friend,
+    bloom: Bloom,
     compact: Boolean,
     onOpen: () -> Unit,
 ) {
-    val tilt = when ((bud.id % 3).toInt()) {
+    val tilt = when ((bloom.id % 3).toInt()) {
         0 -> -3f
         1 -> 2f
         else -> 0f
@@ -243,28 +243,28 @@ private fun FlowerTile(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Image(
-            painter = painterResource(flowerImageForHealth(bud.flowerType, bud.health)),
-            contentDescription = bud.name,
+            painter = painterResource(flowerImageForHealth(bloom.flowerType, bloom.health)),
+            contentDescription = bloom.name,
             modifier = Modifier
                 .size(if (compact) 96.dp else 120.dp)
-                .rotate(if (bud.health >= 50.0) tilt else 0f),
+                .rotate(if (bloom.health >= 50.0) tilt else 0f),
             contentScale = ContentScale.Fit,
         )
 
         Text(
-            text = bud.name,
+            text = bloom.name,
             style = MaterialTheme.typography.titleMedium,
             color = Ink,
             textAlign = TextAlign.Center,
         )
 
         HealthBar(
-            health = bud.health,
+            health = bloom.health,
             modifier = Modifier.width(if (compact) 96.dp else 112.dp),
         )
 
         Text(
-            text = "See every ${bud.seeEveryDays} day${if (bud.seeEveryDays == 1) "" else "s"}",
+            text = "See every ${bloom.seeEveryDays} day${if (bloom.seeEveryDays == 1) "" else "s"}",
             style = MaterialTheme.typography.bodyMedium,
             color = Sage.copy(alpha = 0.82f),
             textAlign = TextAlign.Center,
@@ -273,7 +273,7 @@ private fun FlowerTile(
 }
 
 @Composable
-private fun AddBudTile(
+private fun AddBloomTile(
     compact: Boolean,
     onClick: () -> Unit,
 ) {
@@ -300,7 +300,7 @@ private fun AddBudTile(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "add bud",
+                text = "add bloom",
                 style = MaterialTheme.typography.titleMedium,
                 color = Sage.copy(alpha = 0.7f),
             )
@@ -348,7 +348,7 @@ private fun HealthBar(
 
 @Composable
 private fun CareDialog(
-    bud: Friend,
+    bloom: Bloom,
     compact: Boolean,
     todayKey: String,
     waterPoints: Int,
@@ -359,9 +359,9 @@ private fun CareDialog(
     onClearPlan: () -> Unit,
     onCompleteFertilize: () -> Unit,
 ) {
-    var tab by rememberSaveable(bud.id) { mutableStateOf("water") }
-    var planDate by rememberSaveable(bud.id, bud.plannedDate) { mutableStateOf(bud.plannedDate ?: todayKey) }
-    var planNote by rememberSaveable(bud.id, bud.planNote) { mutableStateOf(bud.planNote) }
+    var tab by rememberSaveable(bloom.id) { mutableStateOf("water") }
+    var planDate by rememberSaveable(bloom.id, bloom.plannedDate) { mutableStateOf(bloom.plannedDate ?: todayKey) }
+    var planNote by rememberSaveable(bloom.id, bloom.planNote) { mutableStateOf(bloom.planNote) }
     val uriHandler = LocalUriHandler.current
 
     Dialog(
@@ -403,7 +403,7 @@ private fun CareDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = bud.nickname?.takeIf { it.isNotBlank() }?.let { "${bud.name} \"$it\"" } ?: bud.name,
+                            text = bloom.nickname?.takeIf { it.isNotBlank() }?.let { "${bloom.name} \"$it\"" } ?: bloom.name,
                             style = MaterialTheme.typography.titleLarge,
                             color = Sage,
                         )
@@ -420,13 +420,13 @@ private fun CareDialog(
                     }
 
                     HealthBar(
-                        health = bud.health,
+                        health = bloom.health,
                         modifier = Modifier.fillMaxWidth(),
                     )
 
                     val metaLines = listOfNotNull(
-                        bud.preferredContactMethod?.let { "Best with ${it.label.lowercase()}" },
-                        bud.birthday?.takeIf { it.isNotBlank() }?.let { "Birthday $it" },
+                        bloom.preferredContactMethod?.let { "Best with ${it.label.lowercase()}" },
+                        bloom.birthday?.takeIf { it.isNotBlank() }?.let { "Birthday $it" },
                     )
                     if (metaLines.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -441,17 +441,17 @@ private fun CareDialog(
                     }
 
                     ContactActions(
-                        phoneNumber = bud.phoneNumber,
-                        email = bud.email,
-                        address = bud.address,
+                        phoneNumber = bloom.phoneNumber,
+                        email = bloom.email,
+                        address = bloom.address,
                         onOpenPhone = {
-                            bud.phoneNumber?.let { uriHandler.openUri("tel:${it.filterNot(Char::isWhitespace)}") }
+                            bloom.phoneNumber?.let { uriHandler.openUri("tel:${it.filterNot(Char::isWhitespace)}") }
                         },
                         onOpenEmail = {
-                            bud.email?.let { uriHandler.openUri("mailto:$it") }
+                            bloom.email?.let { uriHandler.openUri("mailto:$it") }
                         },
                         onOpenAddress = {
-                            bud.address?.let { uriHandler.openUri("geo:0,0?q=${android.net.Uri.encode(it)}") }
+                            bloom.address?.let { uriHandler.openUri("geo:0,0?q=${android.net.Uri.encode(it)}") }
                         },
                     )
 
@@ -461,19 +461,19 @@ private fun CareDialog(
                     }
 
                     if (tab == "water") {
-                        val chattedThisWeek = BudCare.isWaterAlreadyLoggedThisWeek(
-                            bud.lastWaterWeekStartKey,
+                        val chattedThisWeek = BloomCare.isWaterAlreadyLoggedThisWeek(
+                            bloom.lastWaterWeekStartKey,
                             LocalDate.now(),
                         )
 
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "Small drops of connection keep friendship from drying out.",
+                                text = "Small drops of connection keep blooming connection from drying out.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Sage,
                             )
                             Text(
-                                text = "Last logged chat: ${relativeDateLabel(bud.lastChattedAt, "not yet")}",
+                                text = "Last logged chat: ${relativeDateLabel(bloom.lastChattedAt, "not yet")}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Ink,
                             )
@@ -498,15 +498,15 @@ private fun CareDialog(
                             }
                         }
                     } else {
-                        val hasPlan = bud.plannedDate != null
+                        val hasPlan = bloom.plannedDate != null
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                text = "Biggest boost comes from seeing your bud in person.",
+                                text = "Biggest boost comes from seeing your bloom in person.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Sage,
                             )
                             Text(
-                                text = "Last seen: ${relativeDateLabel(bud.lastInPersonAt, "not yet")}",
+                                text = "Last seen: ${relativeDateLabel(bloom.lastInPersonAt, "not yet")}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = Ink,
                             )
@@ -521,13 +521,13 @@ private fun CareDialog(
                                         verticalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
                                         Text(
-                                            text = "Planned ${bud.plannedDate}",
+                                            text = "Planned ${bloom.plannedDate}",
                                             style = MaterialTheme.typography.titleMedium,
                                             color = Ink,
                                         )
-                                        if (bud.planNote.isNotBlank()) {
+                                        if (bloom.planNote.isNotBlank()) {
                                             Text(
-                                                text = bud.planNote,
+                                                text = bloom.planNote,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = Ink.copy(alpha = 0.8f),
                                             )
@@ -611,7 +611,7 @@ private fun DatePickerField(
     label: String = "Visit date",
 ) {
     val context = LocalContext.current
-    val initialDate = BudCare.parseLocalDateKey(value) ?: LocalDate.now()
+    val initialDate = BloomCare.parseLocalDateKey(value) ?: LocalDate.now()
 
     OutlinedTextField(
         value = value,
@@ -622,7 +622,7 @@ private fun DatePickerField(
                 DatePickerDialog(
                     context,
                     { _, year, month, dayOfMonth ->
-                        onDateSelected(BudCare.localDateKey(LocalDate.of(year, month + 1, dayOfMonth)))
+                        onDateSelected(BloomCare.localDateKey(LocalDate.of(year, month + 1, dayOfMonth)))
                     },
                     initialDate.year,
                     initialDate.monthValue - 1,
@@ -636,40 +636,40 @@ private fun DatePickerField(
 }
 
 @Composable
-private fun AddEditBudDialog(
+private fun AddEditBloomDialog(
     title: String,
     compact: Boolean,
-    initialBud: Friend?,
+    initialBloom: Bloom?,
     onDismiss: () -> Unit,
     onSave: (String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?) -> Unit,
     onDelete: (() -> Unit)?,
 ) {
-    var name by rememberSaveable(initialBud?.id) { mutableStateOf(initialBud?.name ?: "") }
-    var nickname by rememberSaveable(initialBud?.id) { mutableStateOf(initialBud?.nickname.orEmpty()) }
-    var flowerType by rememberSaveable(initialBud?.id) { mutableStateOf(initialBud?.flowerType ?: FlowerType.BLUE) }
-    var phoneNumber by rememberSaveable(initialBud?.id) { mutableStateOf(initialBud?.phoneNumber.orEmpty()) }
-    var email by rememberSaveable(initialBud?.id) { mutableStateOf(initialBud?.email.orEmpty()) }
-    var address by rememberSaveable(initialBud?.id) { mutableStateOf(initialBud?.address.orEmpty()) }
-    var birthday by rememberSaveable(initialBud?.id) { mutableStateOf(initialBud?.birthday ?: BudCare.todayKey()) }
-    var preferredContactMethod by rememberSaveable(initialBud?.id) { mutableStateOf(initialBud?.preferredContactMethod) }
-    var intervalParts by remember(initialBud?.id) {
+    var name by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.name ?: "") }
+    var nickname by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.nickname.orEmpty()) }
+    var flowerType by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.flowerType ?: FlowerType.BLUE) }
+    var phoneNumber by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.phoneNumber.orEmpty()) }
+    var email by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.email.orEmpty()) }
+    var address by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.address.orEmpty()) }
+    var birthday by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.birthday ?: BloomCare.todayKey()) }
+    var preferredContactMethod by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.preferredContactMethod) }
+    var intervalParts by remember(initialBloom?.id) {
         mutableStateOf(
-            initialBud?.let { BudCare.seeEveryDaysToYmw(it.seeEveryDays) } ?: IntervalParts(0, 0, 1, 0),
+            initialBloom?.let { BloomCare.seeEveryDaysToYmw(it.seeEveryDays) } ?: IntervalParts(0, 0, 1, 0),
         )
     }
-    var showCustomCadence by rememberSaveable(initialBud?.id) {
+    var showCustomCadence by rememberSaveable(initialBloom?.id) {
         mutableStateOf(
-            initialBud?.seeEveryDays?.let { it !in presetCadences.map(PresetCadence::days) } ?: false,
+            initialBloom?.seeEveryDays?.let { it !in presetCadences.map(PresetCadence::days) } ?: false,
         )
     }
-    var showOptionalDetails by rememberSaveable(initialBud?.id) {
+    var showOptionalDetails by rememberSaveable(initialBloom?.id) {
         mutableStateOf(
-            listOf(initialBud?.nickname, initialBud?.phoneNumber, initialBud?.email, initialBud?.address, initialBud?.birthday).any { !it.isNullOrBlank() } ||
-                initialBud?.preferredContactMethod != null,
+            listOf(initialBloom?.nickname, initialBloom?.phoneNumber, initialBloom?.email, initialBloom?.address, initialBloom?.birthday).any { !it.isNullOrBlank() } ||
+                initialBloom?.preferredContactMethod != null,
         )
     }
 
-    val totalDays = remember(intervalParts) { BudCare.intervalTotalDays(intervalParts).coerceAtLeast(1) }
+    val totalDays = remember(intervalParts) { BloomCare.intervalTotalDays(intervalParts).coerceAtLeast(1) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -717,7 +717,7 @@ private fun AddEditBudDialog(
                         onValueChange = { name = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Name") },
-                        placeholder = { Text("bud's name") },
+                        placeholder = { Text("bloom's name") },
                         singleLine = true,
                     )
 
@@ -985,7 +985,7 @@ private fun AddEditBudDialog(
                             contentColor = Cream,
                         ),
                     ) {
-                        Text(if (initialBud == null) "Add" else "Save")
+                        Text(if (initialBloom == null) "Add" else "Save")
                     }
 
                     if (onDelete != null) {
@@ -997,7 +997,7 @@ private fun AddEditBudDialog(
                                 contentColor = PetalPink,
                             ),
                         ) {
-                            Text("Delete friend")
+                            Text("Delete bloom")
                         }
                     }
                 }
@@ -1112,10 +1112,10 @@ private fun MiniStepperButton(
 private fun relativeDateLabel(value: String?, empty: String): String {
     if (value == null) return empty
     val today = LocalDate.now()
-    val date = BudCare.parseLocalDateKey(value) ?: return value
-    val diff = BudCare.diffCalendarDays(value, today)
+    val date = BloomCare.parseLocalDateKey(value) ?: return value
+    val diff = BloomCare.diffCalendarDays(value, today)
     return when {
-        value == BudCare.localDateKey(today) -> "today"
+        value == BloomCare.localDateKey(today) -> "today"
         diff == 1L -> "yesterday"
         diff <= 14L -> "$diff days ago"
         date.year == today.year -> "${date.month.name.lowercase().replaceFirstChar { it.titlecase() }} ${date.dayOfMonth}"
@@ -1154,15 +1154,15 @@ private fun cadenceSummary(totalDays: Int): String = when (totalDays) {
 private fun GardenPreview() {
     FlowerFriendsTheme {
         GardenScreen(
-            friends = listOf(
-                Friend(
+            blooms = listOf(
+                Bloom(
                     id = 1,
                     name = "Maya",
                     nickname = "May",
                     flowerType = FlowerType.DAFFODIL,
                     seeEveryDays = 7,
                     health = 58.0,
-                    healthUpdatedAt = BudCare.todayKey(),
+                    healthUpdatedAt = BloomCare.todayKey(),
                     phoneNumber = "+31612345678",
                     email = "maya@example.com",
                     address = "Nieuwmarkt 1, Amsterdam",
@@ -1171,17 +1171,17 @@ private fun GardenPreview() {
                     lastInPersonAt = null,
                     plannedDate = null,
                     planNote = "",
-                    lastChattedAt = BudCare.todayKey(),
-                    lastWaterWeekStartKey = BudCare.todayKey(),
+                    lastChattedAt = BloomCare.todayKey(),
+                    lastWaterWeekStartKey = BloomCare.todayKey(),
                 ),
-                Friend(
+                Bloom(
                     id = 2,
                     name = "Rin",
                     nickname = null,
                     flowerType = FlowerType.DAISY,
                     seeEveryDays = 5,
                     health = 42.0,
-                    healthUpdatedAt = BudCare.todayKey(),
+                    healthUpdatedAt = BloomCare.todayKey(),
                     phoneNumber = null,
                     email = null,
                     address = null,
@@ -1195,14 +1195,14 @@ private fun GardenPreview() {
                 ),
             ),
             onWaterThisWeek = {},
-            onAddFriend = { _, _, _, _, _, _, _, _, _ -> },
-            onUpdateFriend = { _, _, _, _, _, _, _, _, _, _ -> },
-            onDeleteFriend = {},
+            onAddBloom = { _, _, _, _, _, _, _, _, _ -> },
+            onUpdateBloom = { _, _, _, _, _, _, _, _, _, _ -> },
+            onDeleteBloom = {},
             onSavePlan = { _, _, _ -> },
             onClearPlan = {},
             onCompleteFertilize = {},
-            todayKey = BudCare.todayKey(),
-            waterPoints = BudCare.waterPointsThisWeek(),
+            todayKey = BloomCare.todayKey(),
+            waterPoints = BloomCare.waterPointsThisWeek(),
         )
     }
 }

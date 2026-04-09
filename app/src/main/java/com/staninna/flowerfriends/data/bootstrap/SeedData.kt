@@ -1,10 +1,10 @@
 package com.staninna.flowerfriends.data.bootstrap
 
 import com.staninna.flowerfriends.domain.model.FlowerType
-import com.staninna.flowerfriends.domain.model.Friend
+import com.staninna.flowerfriends.domain.model.Bloom
 
-fun buildSeedFriends(today: String): List<Friend> = listOf(
-    Friend(
+fun buildSeedBlooms(today: String): List<Bloom> = listOf(
+    Bloom(
         id = 0,
         name = "Maya",
         nickname = null,
@@ -23,7 +23,7 @@ fun buildSeedFriends(today: String): List<Friend> = listOf(
         lastChattedAt = today,
         lastWaterWeekStartKey = today,
     ),
-    Friend(
+    Bloom(
         id = 0,
         name = "Jonah",
         nickname = null,
@@ -42,7 +42,7 @@ fun buildSeedFriends(today: String): List<Friend> = listOf(
         lastChattedAt = null,
         lastWaterWeekStartKey = null,
     ),
-    Friend(
+    Bloom(
         id = 0,
         name = "Rin",
         nickname = null,
@@ -61,7 +61,7 @@ fun buildSeedFriends(today: String): List<Friend> = listOf(
         lastChattedAt = null,
         lastWaterWeekStartKey = null,
     ),
-    Friend(
+    Bloom(
         id = 0,
         name = "Eli",
         nickname = null,

@@ -5,8 +5,8 @@ import androidx.room.PrimaryKey
 import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 
-@Entity(tableName = "friends")
-data class FriendEntity(
+@Entity(tableName = "blooms")
+data class BloomEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
     val nickname: String?,
