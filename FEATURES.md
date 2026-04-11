@@ -47,6 +47,7 @@ Each bloom stores:
 
 - Name required. Save disabled until name not blank.
 - Contact picker can link Android contact. If bloom name empty, picked contact display name autofills name.
+- Editor shows linked contact display name, plus phone number when available.
 - Contact can be unlinked later.
 - Relationship mode changes helper copy and health scoring model.
 - Editor includes freeform friend note field for context that should persist with bloom.

@@ -86,6 +86,9 @@ internal fun AddEditBloomDialog(
             initialBloom?.seeEveryDays?.let { it !in presetCadences.map(PresetCadence::days) } ?: false,
         )
     }
+    val linkedContact = remember(initialBloom?.id, contactLookupKey) {
+        contactLookupKey?.let { lookupKey -> loadLinkedContactSummary(context, lookupKey) }
+    }
     val totalDays = remember(intervalParts) { BloomCare.intervalTotalDays(intervalParts).coerceAtLeast(1) }
     val contactPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickContact(),
@@ -154,10 +157,17 @@ internal fun AddEditBloomDialog(
                         )
                         if (contactLookupKey != null) {
                             Text(
-                                text = "Contact linked",
+                                text = linkedContact?.displayName?.let { "Linked to $it" } ?: "Contact linked",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = BlossomPalette.mutedText,
                             )
+                            if (!linkedContact?.phoneNumber.isNullOrBlank()) {
+                                Text(
+                                    text = linkedContact?.phoneNumber.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = BlossomPalette.mutedText,
+                                )
+                            }
                             StickerChip(
                                 text = "Unlink contact",
                                 selected = false,
