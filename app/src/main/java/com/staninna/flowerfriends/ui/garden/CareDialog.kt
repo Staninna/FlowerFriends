@@ -140,6 +140,31 @@ internal fun CareDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
+                    if (bloom.profileNote.isNotBlank()) {
+                        StickerSurface(
+                            containerColor = CareCloudColor,
+                            shadowColor = BlossomPalette.shadow.copy(alpha = 0.06f),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Text(
+                                    text = "Friend note",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = BlossomPalette.mutedText,
+                                )
+                                Text(
+                                    text = bloom.profileNote,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = Ink,
+                                )
+                            }
+                        }
+                    }
+
                     if (linkedContact != null) {
                         Text(
                             text = "Linked contact: ${linkedContact.displayName ?: "Saved contact"}",

@@ -76,6 +76,7 @@ class BloomRepository(
                 healthUpdatedAt = today,
                 contactLookupKey = draft.contactLookupKey,
                 relationshipMode = draft.relationshipMode,
+                profileNote = draft.profileNote,
                 lastInPersonAt = null,
                 plannedDate = null,
                 planNote = "",
@@ -99,6 +100,7 @@ class BloomRepository(
                     seeEveryDays = draft.seeEveryDays,
                     contactLookupKey = draft.contactLookupKey,
                     relationshipMode = draft.relationshipMode,
+                    profileNote = draft.profileNote,
                 ).toEntity(),
             )
         }

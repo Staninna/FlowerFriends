@@ -2,6 +2,8 @@ package com.staninna.flowerfriends
 
 import android.app.Application
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.staninna.flowerfriends.calllog.CallLogRepository
 import com.staninna.flowerfriends.data.local.AppDatabase
 import com.staninna.flowerfriends.data.preferences.DataStoreAppPreferences
@@ -15,7 +17,7 @@ class FlowerFriendsApplication : Application() {
             applicationContext,
             AppDatabase::class.java,
             "flower-blooms-v1.db",
-        ).build()
+        ).addMigrations(Migration1To2).build()
     }
 
     val preferences by lazy { DataStoreAppPreferences(applicationContext) }
@@ -29,5 +31,15 @@ class FlowerFriendsApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         reminderScheduler.scheduleDailyReminders()
+    }
+
+    companion object {
+        private val Migration1To2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE blooms ADD COLUMN profileNote TEXT NOT NULL DEFAULT ''",
+                )
+            }
+        }
     }
 }

@@ -75,6 +75,7 @@ internal fun AddEditBloomDialog(
     var flowerType by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.flowerType ?: FlowerType.BLUE) }
     var contactLookupKey by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.contactLookupKey) }
     var relationshipMode by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.relationshipMode ?: RelationshipMode.MIXED) }
+    var profileNote by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.profileNote ?: "") }
     var intervalParts by remember(initialBloom?.id) {
         mutableStateOf(
             initialBloom?.let { BloomCare.seeEveryDaysToYmw(it.seeEveryDays) } ?: IntervalParts(0, 0, 1, 0),
@@ -232,6 +233,17 @@ internal fun AddEditBloomDialog(
                         color = BlossomPalette.mutedText,
                     )
 
+                    StickerTextField(
+                        value = profileNote,
+                        onValueChange = { profileNote = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = "Friend note",
+                        placeholder = {
+                            Text("Birthdays, context, gift ideas, boundaries, what matters")
+                        },
+                        minLines = 4,
+                    )
+
                     Text(
                         text = "Care rhythm",
                         style = MaterialTheme.typography.titleMedium,
@@ -331,6 +343,7 @@ internal fun AddEditBloomDialog(
                                     seeEveryDays = totalDays,
                                     contactLookupKey = contactLookupKey,
                                     relationshipMode = relationshipMode,
+                                    profileNote = profileNote.trim(),
                                 ),
                             )
                         },

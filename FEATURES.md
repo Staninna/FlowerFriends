@@ -24,6 +24,7 @@ Each bloom stores:
 - Relationship mode: Nearby, Long-distance, Online, Mixed.
 - Care cadence in total days.
 - Computed health score from 0 to 100.
+- Persistent friend note for context.
 - Last chat date.
 - Last in-person date.
 - Optional planned date and plan note.
@@ -48,6 +49,7 @@ Each bloom stores:
 - Contact picker can link Android contact. If bloom name empty, picked contact display name autofills name.
 - Contact can be unlinked later.
 - Relationship mode changes helper copy and health scoring model.
+- Editor includes freeform friend note field for context that should persist with bloom.
 - Care cadence can use presets or custom years/months/weeks/days stepper.
 - Custom cadence converts to single `seeEveryDays` value using 365-day years and 30-day months.
 
@@ -68,6 +70,10 @@ Fertilize tab:
 Timeline:
 - Shows only last 5 interactions for selected bloom.
 - Notes persist per interaction.
+
+Friend note:
+- If saved, note shows in bloom detail dialog above care actions.
+- Note is separate from per-interaction notes and plan notes.
 
 ## Health System
 

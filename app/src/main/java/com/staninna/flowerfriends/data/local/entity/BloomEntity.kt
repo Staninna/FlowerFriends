@@ -15,6 +15,7 @@ data class BloomEntity(
     val healthUpdatedAt: String,
     val contactLookupKey: String?,
     val relationshipMode: RelationshipMode,
+    val profileNote: String,
     val lastInPersonAt: String?,
     val plannedDate: String?,
     val planNote: String,

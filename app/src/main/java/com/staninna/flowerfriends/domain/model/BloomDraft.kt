@@ -6,4 +6,5 @@ data class BloomDraft(
     val seeEveryDays: Int,
     val contactLookupKey: String?,
     val relationshipMode: RelationshipMode,
+    val profileNote: String,
 )
