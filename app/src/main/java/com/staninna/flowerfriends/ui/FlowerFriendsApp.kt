@@ -105,14 +105,13 @@ fun FlowerFriendsApp() {
         },
         onConfirmRecentCall = gardenViewModel::confirmRecentCallSuggestion,
         onDismissRecentCall = gardenViewModel::dismissRecentCallSuggestion,
-        onWaterThisWeek = gardenViewModel::waterThisWeek,
+        onLogCheckIn = gardenViewModel::logCheckIn,
         onAddBloom = gardenViewModel::addBloom,
         onUpdateBloom = gardenViewModel::updateBloom,
         onDeleteBloom = gardenViewModel::deleteBloom,
         onSavePlan = gardenViewModel::savePlan,
         onClearPlan = gardenViewModel::clearPlan,
-        onCompleteFertilize = gardenViewModel::completeFertilize,
+        onCompleteHangout = gardenViewModel::completeHangout,
         todayKey = gardenViewModel.todayKey(),
-        waterPoints = gardenViewModel.waterPoints(),
     )
 }

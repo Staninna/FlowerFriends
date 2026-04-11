@@ -20,6 +20,7 @@ import androidx.work.WorkerParameters
 import com.staninna.flowerfriends.FlowerFriendsApplication
 import com.staninna.flowerfriends.MainActivity
 import com.staninna.flowerfriends.R
+import com.staninna.flowerfriends.calllog.RecentCallSuggestion
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
 import kotlinx.coroutines.runBlocking
@@ -62,14 +63,18 @@ class WorkManagerReminderScheduler(
         val app = context.applicationContext as FlowerFriendsApplication
         runBlocking {
             app.repository.clearSnoozeIfExpired()
-            val reminders = app.repository.currentBlooms()
-                .filter { shouldNotify(it, LocalDate.now()) }
-                .take(3)
-            if (reminders.isEmpty()) return@runBlocking
+            val blooms = app.repository.currentBlooms()
+            val callSuggestion = if (app.preferences.callLogEnabled()) {
+                app.callLogRepository.findRecentSuggestion(blooms)
+            } else {
+                null
+            }
+            val reminders = bloomsNeedingCare(blooms, LocalDate.now()).take(3)
+            if (reminders.isEmpty() && callSuggestion == null) return@runBlocking
 
             val notifier = BloomReminderNotifier(context)
             if (!notifier.canPostNotifications()) return@runBlocking
-            notifier.notify(reminders)
+            notifier.notify(reminders, callSuggestion)
         }
     }
 }
@@ -89,13 +94,18 @@ class BloomReminderWorker(
 
             app.repository.clearSnoozeIfExpired()
             val blooms = app.repository.currentBlooms()
-            val reminders = blooms.filter { shouldNotify(it, LocalDate.now()) }.take(3)
-            if (reminders.isEmpty()) return Result.success()
+            val callSuggestion = if (app.preferences.callLogEnabled()) {
+                app.callLogRepository.findRecentSuggestion(blooms)
+            } else {
+                null
+            }
+            val reminders = bloomsNeedingCare(blooms, LocalDate.now()).take(3)
+            if (reminders.isEmpty() && callSuggestion == null) return Result.success()
 
             val notifier = BloomReminderNotifier(applicationContext)
             if (!notifier.canPostNotifications()) return Result.success()
 
-            notifier.notify(reminders)
+            notifier.notify(reminders, callSuggestion)
             app.preferences.setLastReminderDay(todayKey)
             return Result.success()
         } finally {
@@ -116,8 +126,13 @@ class ReminderActionReceiver : BroadcastReceiver() {
 
         runBlocking {
             when (intent.action) {
-                ActionWater -> {
-                    app.repository.waterThisWeek(bloomId)
+                ActionLogCheckIn -> {
+                    app.repository.logCheckIn(bloomId)
+                    app.repository.refreshHealth()
+                }
+
+                ActionCountCall -> {
+                    app.repository.logCheckIn(bloomId)
                     app.repository.refreshHealth()
                 }
 
@@ -134,22 +149,12 @@ class ReminderActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        const val ActionWater = "com.staninna.flowerfriends.notifications.WATER"
+        const val ActionLogCheckIn = "com.staninna.flowerfriends.notifications.LOG_CHECK_IN"
+        const val ActionCountCall = "com.staninna.flowerfriends.notifications.COUNT_CALL"
         const val ActionSnooze = "com.staninna.flowerfriends.notifications.SNOOZE"
         const val ExtraBloomId = "extra_bloom_id"
         const val NotificationId = 4242
     }
-}
-
-private fun shouldNotify(
-    bloom: Bloom,
-    today: LocalDate,
-): Boolean {
-    val snoozedUntil = BloomCare.parseLocalDateKey(bloom.snoozedUntil)
-    if (snoozedUntil != null && snoozedUntil.isAfter(today)) return false
-
-    val planTomorrow = bloom.plannedDate == BloomCare.localDateKey(today.plusDays(1))
-    return BloomCare.careBand(bloom.health) == BloomCare.CareBand.NEEDS_CARE || planTomorrow
 }
 
 class BloomReminderNotifier(
@@ -163,17 +168,12 @@ class BloomReminderNotifier(
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    fun notify(blooms: List<Bloom>) {
+    fun notify(
+        blooms: List<Bloom>,
+        callSuggestion: RecentCallSuggestion? = null,
+    ) {
         createChannel()
-        val primary = blooms.first()
-
-        val title = when (blooms.size) {
-            1 -> "${primary.name} needs a little care"
-            else -> "${blooms.size} blooms need care"
-        }
-        val body = blooms.joinToString(separator = " • ") { bloom ->
-            bloom.nickname?.takeIf { it.isNotBlank() } ?: bloom.name
-        }
+        val copy = buildCareNotificationCopy(blooms, callSuggestion) ?: return
 
         val openIntent = PendingIntent.getActivity(
             context,
@@ -185,8 +185,11 @@ class BloomReminderNotifier(
             context,
             2001,
             Intent(context, ReminderActionReceiver::class.java).apply {
-                action = ReminderActionReceiver.ActionWater
-                putExtra(ReminderActionReceiver.ExtraBloomId, primary.id)
+                action = when (copy.actionKind) {
+                    CareActionKind.COUNT_CALL -> ReminderActionReceiver.ActionCountCall
+                    CareActionKind.LOG_CHECK_IN -> ReminderActionReceiver.ActionLogCheckIn
+                }
+                putExtra(ReminderActionReceiver.ExtraBloomId, copy.actionBloomId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -195,20 +198,20 @@ class BloomReminderNotifier(
             2002,
             Intent(context, ReminderActionReceiver::class.java).apply {
                 action = ReminderActionReceiver.ActionSnooze
-                putExtra(ReminderActionReceiver.ExtraBloomId, primary.id)
+                putExtra(ReminderActionReceiver.ExtraBloomId, copy.actionBloomId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
         val notification = NotificationCompat.Builder(context, ChannelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentTitle(copy.title)
+            .setContentText(copy.body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(copy.body))
             .setContentIntent(openIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .addAction(0, "Logged chat", waterIntent)
+            .addAction(0, copy.actionLabel, waterIntent)
             .addAction(0, "Snooze 3d", snoozeIntent)
             .build()
 

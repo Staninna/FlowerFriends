@@ -2,6 +2,8 @@ package com.staninna.flowerfriends.ui.garden
 
 import android.app.DatePickerDialog
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -66,12 +68,11 @@ import androidx.compose.ui.window.DialogProperties
 import com.staninna.flowerfriends.calllog.RecentCallSuggestion
 import com.staninna.flowerfriends.R
 import com.staninna.flowerfriends.domain.BloomCare
-import com.staninna.flowerfriends.domain.IntervalParts
 import com.staninna.flowerfriends.domain.model.Bloom
+import com.staninna.flowerfriends.domain.model.BloomDraft
 import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import com.staninna.flowerfriends.domain.model.RelationshipMode
-import com.staninna.flowerfriends.ui.FlowerCatalog
 import com.staninna.flowerfriends.ui.flowerImageForHealth
 import com.staninna.flowerfriends.ui.theme.BlossomPalette
 import com.staninna.flowerfriends.ui.theme.Bubblegum
@@ -111,15 +112,14 @@ fun GardenScreen(
     onSendTestNotification: () -> Unit,
     onConfirmRecentCall: () -> Unit,
     onDismissRecentCall: () -> Unit,
-    onWaterThisWeek: (Long) -> Unit,
-    onAddBloom: (String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?, RelationshipMode) -> Unit,
-    onUpdateBloom: (Long, String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?, RelationshipMode) -> Unit,
+    onLogCheckIn: (Long) -> Unit,
+    onAddBloom: (BloomDraft) -> Unit,
+    onUpdateBloom: (Long, BloomDraft) -> Unit,
     onDeleteBloom: (Long) -> Unit,
     onSavePlan: (Long, String, String) -> Unit,
     onClearPlan: (Long) -> Unit,
-    onCompleteFertilize: (Long) -> Unit,
+    onCompleteHangout: (Long) -> Unit,
     todayKey: String,
-    waterPoints: Int,
 ) {
     var selectedBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editingBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -202,16 +202,15 @@ fun GardenScreen(
                 bloom = selectedBloom,
                 compact = compact,
                 todayKey = todayKey,
-                waterPoints = waterPoints,
                 onDismiss = { selectedBloomId = null },
                 onEdit = {
                     selectedBloomId = null
                     editingBloomId = selectedBloom.id
                 },
-                onWaterThisWeek = { onWaterThisWeek(selectedBloom.id) },
+                onLogCheckIn = { onLogCheckIn(selectedBloom.id) },
                 onSavePlan = { date, note -> onSavePlan(selectedBloom.id, date, note) },
                 onClearPlan = { onClearPlan(selectedBloom.id) },
-                onCompleteFertilize = { onCompleteFertilize(selectedBloom.id) },
+                onCompleteHangout = { onCompleteHangout(selectedBloom.id) },
             )
         }
 
@@ -221,8 +220,8 @@ fun GardenScreen(
                 compact = compact,
                 initialBloom = null,
                 onDismiss = { showAddDialog = false },
-                onSave = { name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod, relationshipMode ->
-                    onAddBloom(name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod, relationshipMode)
+                onSave = { draft ->
+                    onAddBloom(draft)
                     showAddDialog = false
                 },
                 onDelete = null,
@@ -235,8 +234,8 @@ fun GardenScreen(
                 compact = compact,
                 initialBloom = editingBloom,
                 onDismiss = { editingBloomId = null },
-                onSave = { name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod, relationshipMode ->
-                    onUpdateBloom(editingBloom.id, name, nickname, type, seeEveryDays, phoneNumber, email, address, birthday, preferredContactMethod, relationshipMode)
+                onSave = { draft ->
+                    onUpdateBloom(editingBloom.id, draft)
                     editingBloomId = null
                 },
                 onDelete = {
@@ -829,724 +828,6 @@ private fun HealthBar(
     }
 }
 
-@Composable
-private fun CareDialog(
-    bloom: Bloom,
-    compact: Boolean,
-    todayKey: String,
-    waterPoints: Int,
-    onDismiss: () -> Unit,
-    onEdit: () -> Unit,
-    onWaterThisWeek: () -> Unit,
-    onSavePlan: (String, String) -> Unit,
-    onClearPlan: () -> Unit,
-    onCompleteFertilize: () -> Unit,
-) {
-    var tab by rememberSaveable(bloom.id) { mutableStateOf("water") }
-    var planDate by rememberSaveable(bloom.id, bloom.plannedDate) { mutableStateOf(bloom.plannedDate ?: todayKey) }
-    var planNote by rememberSaveable(bloom.id, bloom.planNote) { mutableStateOf(bloom.planNote) }
-    val uriHandler = LocalUriHandler.current
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Ink.copy(alpha = 0.35f))
-                .clickable(onClick = onDismiss),
-            contentAlignment = if (compact) Alignment.BottomCenter else Alignment.Center,
-        ) {
-            StickerSurface(
-                modifier = Modifier
-                    .widthIn(max = if (compact) 380.dp else 440.dp)
-                    .fillMaxWidth()
-                    .clickable(enabled = false, onClick = {})
-                    .navigationBarsPadding()
-                    .padding(horizontal = if (compact) 12.dp else 20.dp, vertical = if (compact) 0.dp else 20.dp),
-                shape = RoundedCornerShape(
-                    topStart = 28.dp,
-                    topEnd = 28.dp,
-                    bottomStart = if (compact) 0.dp else 28.dp,
-                    bottomEnd = if (compact) 0.dp else 28.dp,
-                ),
-                containerColor = Cream,
-                shadowColor = Bubblegum.copy(alpha = 0.14f),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                        .animateContentSize(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        StickerSectionTitle(
-                            eyebrow = "Bloom",
-                            title = bloom.nickname?.takeIf { it.isNotBlank() }?.let { "${bloom.name} \"$it\"" } ?: bloom.name,
-                            body = "${bloom.relationshipMode.label} rhythm",
-                            modifier = Modifier.weight(1f),
-                        )
-                        StickerButton(
-                            text = "Edit",
-                            onClick = onEdit,
-                            modifier = Modifier.width(92.dp),
-                            containerColor = Color(0xFFFFE7A3),
-                        )
-                    }
-
-                    HealthBar(
-                        health = bloom.health,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    val metaLines = listOfNotNull(
-                        bloom.birthday?.takeIf { it.isNotBlank() }?.let { "Birthday $it" },
-                        bloom.address?.takeIf { it.isNotBlank() }?.let { "Near $it" },
-                    )
-                    if (metaLines.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            metaLines.forEach { line ->
-                                Text(
-                                    text = line,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = BlossomPalette.mutedText,
-                                )
-                            }
-                        }
-                    }
-
-                    ContactActions(
-                        phoneNumber = bloom.phoneNumber,
-                        email = bloom.email,
-                        address = bloom.address,
-                        onOpenPhone = {
-                            bloom.phoneNumber?.let { uriHandler.openUri("tel:${it.filterNot(Char::isWhitespace)}") }
-                        },
-                        onOpenEmail = {
-                            bloom.email?.let { uriHandler.openUri("mailto:$it") }
-                        },
-                        onOpenAddress = {
-                            bloom.address?.let { uriHandler.openUri("geo:0,0?q=${Uri.encode(it)}") }
-                        },
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StickerChip(
-                            text = "Water",
-                            selected = tab == "water",
-                            onClick = { tab = "water" },
-                            selectedColor = Color(0xFFD7ECFF),
-                        )
-                        StickerChip(
-                            text = "Fertilize",
-                            selected = tab == "fertilize",
-                            onClick = { tab = "fertilize" },
-                            selectedColor = Color(0xFFDDF5D6),
-                        )
-                    }
-
-                    if (tab == "water") {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = waterCopy(bloom.relationshipMode),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Ink,
-                            )
-                            Text(
-                                text = "Last logged chat: ${relativeDateLabel(bloom.lastChattedAt, "not yet")}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = BlossomPalette.mutedText,
-                            )
-                            StickerButton(
-                                text = "Log check-in",
-                                onClick = onWaterThisWeek,
-                                containerColor = Color(0xFFD7ECFF),
-                                contentColor = Ink,
-                            )
-                        }
-                    } else {
-                        val hasPlan = bloom.plannedDate != null
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = fertilizeCopy(bloom.relationshipMode),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Ink,
-                            )
-                            Text(
-                                text = "Last seen: ${relativeDateLabel(bloom.lastInPersonAt, "not yet")}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = BlossomPalette.mutedText,
-                            )
-
-                            if (hasPlan) {
-                                HorizontalDivider(color = BlossomPalette.subtleStroke, thickness = 2.dp)
-                                Text(
-                                    text = "Planned ${bloom.plannedDate}",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = Ink,
-                                )
-                                if (bloom.planNote.isNotBlank()) {
-                                    Text(
-                                        text = bloom.planNote,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = BlossomPalette.mutedText,
-                                    )
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    StickerButton(
-                                        text = "We met",
-                                        onClick = onCompleteFertilize,
-                                        modifier = Modifier.weight(1f),
-                                        containerColor = Color(0xFFDDF5D6),
-                                    )
-                                    StickerButton(
-                                        text = "Clear",
-                                        onClick = onClearPlan,
-                                        modifier = Modifier.weight(1f),
-                                        containerColor = Color(0xFFF5E0E7),
-                                    )
-                                }
-                            } else {
-                                DatePickerField(
-                                    value = planDate,
-                                    onDateSelected = { planDate = it },
-                                )
-                                StickerTextField(
-                                    value = planNote,
-                                    onValueChange = { planNote = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = "Plan",
-                                    placeholder = {
-                                        Text("Coffee, walk, museum...")
-                                    },
-                                    minLines = 3,
-                                )
-                                StickerButton(
-                                    text = "Save plan",
-                                    onClick = { onSavePlan(planDate, planNote.trim()) },
-                                    containerColor = Color(0xFFDDF5D6),
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DatePickerField(
-    value: String,
-    onDateSelected: (String) -> Unit,
-    label: String = "Visit date",
-) {
-    val context = LocalContext.current
-    val initialDate = BloomCare.parseLocalDateKey(value) ?: LocalDate.now()
-
-    StickerTextField(
-        value = value,
-        onValueChange = {},
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable {
-                DatePickerDialog(
-                    context,
-                    { _, year, month, dayOfMonth ->
-                        onDateSelected(BloomCare.localDateKey(LocalDate.of(year, month + 1, dayOfMonth)))
-                    },
-                    initialDate.year,
-                    initialDate.monthValue - 1,
-                    initialDate.dayOfMonth,
-                ).show()
-            },
-        readOnly = true,
-        singleLine = true,
-        label = label,
-    )
-}
-
-@Composable
-private fun AddEditBloomDialog(
-    title: String,
-    compact: Boolean,
-    initialBloom: Bloom?,
-    onDismiss: () -> Unit,
-    onSave: (String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?, RelationshipMode) -> Unit,
-    onDelete: (() -> Unit)?,
-) {
-    var name by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.name ?: "") }
-    var nickname by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.nickname.orEmpty()) }
-    var flowerType by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.flowerType ?: FlowerType.BLUE) }
-    var phoneNumber by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.phoneNumber.orEmpty()) }
-    var email by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.email.orEmpty()) }
-    var address by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.address.orEmpty()) }
-    var birthday by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.birthday ?: BloomCare.todayKey()) }
-    var preferredContactMethod by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.preferredContactMethod) }
-    var relationshipMode by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.relationshipMode ?: RelationshipMode.MIXED) }
-    var intervalParts by remember(initialBloom?.id) {
-        mutableStateOf(
-            initialBloom?.let { BloomCare.seeEveryDaysToYmw(it.seeEveryDays) } ?: IntervalParts(0, 0, 1, 0),
-        )
-    }
-    var showCustomCadence by rememberSaveable(initialBloom?.id) {
-        mutableStateOf(
-            initialBloom?.seeEveryDays?.let { it !in presetCadences.map(PresetCadence::days) } ?: false,
-        )
-    }
-    var showOptionalDetails by rememberSaveable(initialBloom?.id) {
-        mutableStateOf(
-            listOf(initialBloom?.nickname, initialBloom?.phoneNumber, initialBloom?.email, initialBloom?.address, initialBloom?.birthday).any { !it.isNullOrBlank() } ||
-                initialBloom?.preferredContactMethod != null,
-        )
-    }
-
-    val totalDays = remember(intervalParts) { BloomCare.intervalTotalDays(intervalParts).coerceAtLeast(1) }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Ink.copy(alpha = 0.35f))
-                .clickable(onClick = onDismiss),
-            contentAlignment = if (compact) Alignment.BottomCenter else Alignment.Center,
-        ) {
-            StickerSurface(
-                modifier = Modifier
-                    .widthIn(max = if (compact) 392.dp else 560.dp)
-                    .fillMaxWidth()
-                    .fillMaxHeight(if (compact) 0.82f else 0.64f)
-                    .clickable(enabled = false, onClick = {})
-                    .navigationBarsPadding()
-                    .padding(horizontal = if (compact) 12.dp else 24.dp, vertical = if (compact) 0.dp else 24.dp),
-                shape = RoundedCornerShape(
-                    topStart = 34.dp,
-                    topEnd = 34.dp,
-                    bottomStart = if (compact) 0.dp else 34.dp,
-                    bottomEnd = if (compact) 0.dp else 34.dp,
-                ),
-                containerColor = Cream,
-                shadowColor = PlumJam.copy(alpha = 0.2f),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = if (compact) 740.dp else 780.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = if (compact) 14.dp else 18.dp, vertical = if (compact) 16.dp else 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    StickerSectionTitle(
-                        eyebrow = "Editor",
-                        title = title,
-                        body = "Same flow, less noise.",
-                    )
-
-                    StickerTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = "Name",
-                        singleLine = true,
-                        placeholder = { Text("Name") },
-                    )
-
-                    StickerChip(
-                        text = if (showOptionalDetails) "Hide extra details" else "Add extra details",
-                        selected = showOptionalDetails,
-                        onClick = { showOptionalDetails = !showOptionalDetails },
-                        selectedColor = Color(0xFFF5E0E7),
-                    )
-
-                    AnimatedVisibility(showOptionalDetails) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            StickerTextField(
-                                value = nickname,
-                                onValueChange = { nickname = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = "Nickname",
-                                singleLine = true,
-                            )
-                            StickerTextField(
-                                value = phoneNumber,
-                                onValueChange = { phoneNumber = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = "Phone number",
-                                singleLine = true,
-                            )
-                            StickerTextField(
-                                value = email,
-                                onValueChange = { email = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = "Email",
-                                singleLine = true,
-                            )
-                            StickerTextField(
-                                value = address,
-                                onValueChange = { address = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = "Address",
-                                minLines = 2,
-                            )
-                            DatePickerField(
-                                value = birthday,
-                                onDateSelected = { birthday = it },
-                                label = "Birthday",
-                            )
-                            Text(
-                                text = "Preferred contact",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Ink,
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                preferredContactOptions.forEach { option ->
-                                    StickerChip(
-                                        text = option.label,
-                                        selected = preferredContactMethod == option,
-                                        onClick = {
-                                            preferredContactMethod = if (preferredContactMethod == option) null else option
-                                        },
-                                        selectedColor = Color(0xFFD7ECFF),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "Flower type",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Ink,
-                    )
-
-                    if (compact) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            FlowerCatalog.forEach { flower ->
-                                FlowerPickerCard(
-                                    label = flower.label,
-                                    imageRes = flower.healthyRes,
-                                    selected = flowerType == flower.type,
-                                    compact = true,
-                                    onClick = { flowerType = flower.type },
-                                )
-                            }
-                        }
-                    } else {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            FlowerCatalog.forEach { flower ->
-                                FlowerPickerCard(
-                                    label = flower.label,
-                                    imageRes = flower.healthyRes,
-                                    selected = flowerType == flower.type,
-                                    compact = false,
-                                    onClick = { flowerType = flower.type },
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "Relationship mode",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Ink,
-                    )
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        relationshipModeOptions.forEach { option ->
-                            StickerChip(
-                                text = option.label,
-                                selected = relationshipMode == option,
-                                onClick = { relationshipMode = option },
-                                selectedColor = Color(0xFFD7ECFF),
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = relationshipMode.helper,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = BlossomPalette.mutedText,
-                    )
-
-                    Text(
-                        text = "Care rhythm",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Ink,
-                    )
-
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        presetCadences.forEach { preset ->
-                            StickerChip(
-                                text = preset.label,
-                                selected = !showCustomCadence && totalDays == preset.days,
-                                onClick = {
-                                    intervalParts = preset.parts
-                                    showCustomCadence = false
-                                },
-                                selectedColor = Color(0xFFFFE7A3),
-                            )
-                        }
-                        StickerChip(
-                            text = "Custom",
-                            selected = showCustomCadence,
-                            onClick = { showCustomCadence = !showCustomCadence },
-                            selectedColor = Color(0xFFE8DFFF),
-                        )
-                    }
-
-                    AnimatedVisibility(showCustomCadence) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            StepperField(
-                                label = "Days",
-                                value = intervalParts.everyDays,
-                                onDecrease = {
-                                    intervalParts = intervalParts.copy(
-                                        everyDays = (intervalParts.everyDays - 1).coerceAtLeast(0),
-                                    )
-                                },
-                                onIncrease = {
-                                    intervalParts = intervalParts.copy(
-                                        everyDays = (intervalParts.everyDays + 1).coerceAtMost(7),
-                                    )
-                                },
-                                modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(160.dp),
-                            )
-                            StepperField(
-                                label = "Weeks",
-                                value = intervalParts.everyWeeks,
-                                onDecrease = {
-                                    intervalParts = intervalParts.copy(
-                                        everyWeeks = (intervalParts.everyWeeks - 1).coerceAtLeast(0),
-                                    )
-                                },
-                                onIncrease = {
-                                    intervalParts = intervalParts.copy(
-                                        everyWeeks = (intervalParts.everyWeeks + 1).coerceAtMost(52),
-                                    )
-                                },
-                                modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(160.dp),
-                            )
-                            StepperField(
-                                label = "Months",
-                                value = intervalParts.everyMonths,
-                                onDecrease = {
-                                    intervalParts = intervalParts.copy(
-                                        everyMonths = (intervalParts.everyMonths - 1).coerceAtLeast(0),
-                                    )
-                                },
-                                onIncrease = {
-                                    intervalParts = intervalParts.copy(
-                                        everyMonths = (intervalParts.everyMonths + 1).coerceAtMost(12),
-                                    )
-                                },
-                                modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(160.dp),
-                            )
-                            StepperField(
-                                label = "Years",
-                                value = intervalParts.everyYears,
-                                onDecrease = {
-                                    intervalParts = intervalParts.copy(
-                                        everyYears = (intervalParts.everyYears - 1).coerceAtLeast(0),
-                                    )
-                                },
-                                onIncrease = {
-                                    intervalParts = intervalParts.copy(
-                                        everyYears = (intervalParts.everyYears + 1).coerceAtMost(20),
-                                    )
-                                },
-                                modifier = if (compact) Modifier.fillMaxWidth() else Modifier.width(160.dp),
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = cadenceSummary(totalDays),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = BlossomPalette.mutedText,
-                    )
-
-                    HorizontalDivider(color = BlossomPalette.subtleStroke, thickness = 2.dp)
-
-                    StickerButton(
-                        text = if (initialBloom == null) "Plant bloom" else "Save bloom",
-                        onClick = {
-                            onSave(
-                                name.trim(),
-                                nickname.trim().ifBlank { null },
-                                flowerType,
-                                totalDays,
-                                phoneNumber.trim().ifBlank { null },
-                                email.trim().ifBlank { null },
-                                address.trim().ifBlank { null },
-                                birthday.takeIf { showOptionalDetails },
-                                preferredContactMethod,
-                                relationshipMode,
-                            )
-                        },
-                        enabled = name.isNotBlank(),
-                        containerColor = Color(0xFFFFD3A8),
-                    )
-
-                    if (onDelete != null) {
-                        StickerButton(
-                            text = "Delete bloom",
-                            onClick = onDelete,
-                            containerColor = Color(0xFFF7D7D7),
-                            contentColor = Ink,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FlowerPickerCard(
-    label: String,
-    imageRes: Int,
-    selected: Boolean,
-    compact: Boolean,
-    onClick: () -> Unit,
-) {
-    StickerSurface(
-        modifier = Modifier.clickable(onClick = onClick),
-        containerColor = if (selected) Color(0xFFFFF5D9) else CloudColor,
-        shadowColor = if (selected) LemonPop.copy(alpha = 0.08f) else BlossomPalette.shadow.copy(alpha = 0.08f),
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Image(
-                painter = painterResource(imageRes),
-                contentDescription = label,
-                modifier = Modifier.size(if (compact) 62.dp else 94.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Ink,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ContactActions(
-    phoneNumber: String?,
-    email: String?,
-    address: String?,
-    onOpenPhone: () -> Unit,
-    onOpenEmail: () -> Unit,
-    onOpenAddress: () -> Unit,
-) {
-    val actions = listOfNotNull(
-        phoneNumber?.takeIf { it.isNotBlank() }?.let { Triple("Phone", it, onOpenPhone) },
-        email?.takeIf { it.isNotBlank() }?.let { Triple("Email", it, onOpenEmail) },
-        address?.takeIf { it.isNotBlank() }?.let { Triple("Address", it, onOpenAddress) },
-    )
-    if (actions.isEmpty()) return
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        actions.forEach { (label, value, action) ->
-            StickerListItem(
-                label = label,
-                value = value,
-                onClick = action,
-            )
-        }
-    }
-}
-
-@Composable
-private fun StepperField(
-    label: String,
-    value: Int,
-    onDecrease: () -> Unit,
-    onIncrease: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    StickerSurface(
-        modifier = modifier,
-        containerColor = CloudColor,
-        shadowColor = PlumJam.copy(alpha = 0.06f),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column {
-                Text(
-                    text = label.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = BlossomPalette.mutedText,
-                )
-                Text(
-                    text = value.toString(),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = Ink,
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniStepperButton(label = "-", onClick = onDecrease)
-                MiniStepperButton(label = "+", onClick = onIncrease)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniStepperButton(
-    label: String,
-    onClick: () -> Unit,
-) {
-    StickerButton(
-        text = label,
-        onClick = onClick,
-        modifier = Modifier.width(54.dp),
-        containerColor = Color(0xFFFFE7A3),
-    )
-}
-
 private fun relativeDateLabel(value: String?, empty: String): String {
     if (value == null) return empty
     val today = LocalDate.now()
@@ -1560,25 +841,6 @@ private fun relativeDateLabel(value: String?, empty: String): String {
         else -> value
     }
 }
-
-private data class PresetCadence(
-    val label: String,
-    val days: Int,
-    val parts: IntervalParts,
-)
-
-private val presetCadences = listOf(
-    PresetCadence("Few days", 3, IntervalParts(0, 0, 0, 3)),
-    PresetCadence("Weekly", 7, IntervalParts(0, 0, 1, 0)),
-    PresetCadence("10 days", 10, IntervalParts(0, 0, 1, 3)),
-    PresetCadence("2 weeks", 14, IntervalParts(0, 0, 2, 0)),
-    PresetCadence("3 weeks", 21, IntervalParts(0, 0, 3, 0)),
-    PresetCadence("Monthly", 30, IntervalParts(0, 1, 0, 0)),
-    PresetCadence("2 months", 60, IntervalParts(0, 2, 0, 0)),
-)
-
-private val preferredContactOptions = PreferredContactMethod.entries
-private val relationshipModeOptions = RelationshipMode.entries
 
 private val CloudColor = Color(0xFFFFFCF4)
 
@@ -1605,20 +867,6 @@ private fun relativeHealthLabel(health: Double): String = when (BloomCare.careBa
 
 private fun isOverdue(bloom: Bloom): Boolean {
     return BloomCare.careBand(bloom.health) == BloomCare.CareBand.NEEDS_CARE
-}
-
-private fun waterCopy(mode: RelationshipMode): String = when (mode) {
-    RelationshipMode.NEARBY -> "Chats help, but seeing each other drives this bloom most."
-    RelationshipMode.LONG_DISTANCE -> "Calls and chats count as real care here."
-    RelationshipMode.ONLINE -> "Online contact is full care for this bloom."
-    RelationshipMode.MIXED -> "Online check-ins help keep this bloom on rhythm."
-}
-
-private fun fertilizeCopy(mode: RelationshipMode): String = when (mode) {
-    RelationshipMode.NEARBY -> "In-person time is main reset for this bloom."
-    RelationshipMode.LONG_DISTANCE -> "Seeing each other is bonus care, not baseline."
-    RelationshipMode.ONLINE -> "Meeting up is optional bonus for online blooms."
-    RelationshipMode.MIXED -> "Meeting up gives extra lift, but not only path."
 }
 
 private fun isPlannedSoon(bloom: Bloom): Boolean {
@@ -1653,6 +901,7 @@ private fun GardenPreview() {
                     email = "maya@example.com",
                     address = "Nieuwmarkt 1, Amsterdam",
                     birthday = "1996-05-18",
+                    contactLookupKey = null,
                     preferredContactMethod = PreferredContactMethod.TEXT,
                     relationshipMode = RelationshipMode.NEARBY,
                     lastInPersonAt = null,
@@ -1674,6 +923,7 @@ private fun GardenPreview() {
                     email = null,
                     address = null,
                     birthday = null,
+                    contactLookupKey = null,
                     preferredContactMethod = null,
                     relationshipMode = RelationshipMode.ONLINE,
                     lastInPersonAt = null,
@@ -1701,15 +951,14 @@ private fun GardenPreview() {
             onSendTestNotification = {},
             onConfirmRecentCall = {},
             onDismissRecentCall = {},
-            onWaterThisWeek = {},
-            onAddBloom = { _, _, _, _, _, _, _, _, _, _ -> },
-            onUpdateBloom = { _, _, _, _, _, _, _, _, _, _, _ -> },
+            onLogCheckIn = {},
+            onAddBloom = {},
+            onUpdateBloom = { _, _ -> },
             onDeleteBloom = {},
             onSavePlan = { _, _, _ -> },
             onClearPlan = {},
-            onCompleteFertilize = {},
+            onCompleteHangout = {},
             todayKey = BloomCare.todayKey(),
-            waterPoints = BloomCare.waterPointsThisWeek(),
         )
     }
 }

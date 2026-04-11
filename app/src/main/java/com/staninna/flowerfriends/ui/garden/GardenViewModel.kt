@@ -9,6 +9,7 @@ import com.staninna.flowerfriends.data.repository.BloomRepository
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.Bloom
+import com.staninna.flowerfriends.domain.model.BloomDraft
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import com.staninna.flowerfriends.domain.model.RelationshipMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,70 +47,27 @@ class GardenViewModel(
         }
     }
 
-    fun waterThisWeek(bloomId: Long) {
+    fun logCheckIn(bloomId: Long) {
         viewModelScope.launch {
-            repository.waterThisWeek(bloomId)
+            repository.logCheckIn(bloomId)
             repository.refreshHealth()
             refreshRecentCallSuggestion()
         }
     }
 
-    fun addBloom(
-        name: String,
-        nickname: String?,
-        flowerType: FlowerType,
-        seeEveryDays: Int,
-        phoneNumber: String?,
-        email: String?,
-        address: String?,
-        birthday: String?,
-        preferredContactMethod: PreferredContactMethod?,
-        relationshipMode: RelationshipMode,
-    ) {
+    fun addBloom(draft: BloomDraft) {
         viewModelScope.launch {
-            repository.addBloom(
-                name = name,
-                nickname = nickname,
-                flowerType = flowerType,
-                seeEveryDays = seeEveryDays,
-                phoneNumber = phoneNumber,
-                email = email,
-                address = address,
-                birthday = birthday,
-                preferredContactMethod = preferredContactMethod,
-                relationshipMode = relationshipMode,
-            )
+            repository.addBloom(draft)
             repository.refreshHealth()
         }
     }
 
     fun updateBloom(
         bloomId: Long,
-        name: String,
-        nickname: String?,
-        flowerType: FlowerType,
-        seeEveryDays: Int,
-        phoneNumber: String?,
-        email: String?,
-        address: String?,
-        birthday: String?,
-        preferredContactMethod: PreferredContactMethod?,
-        relationshipMode: RelationshipMode,
+        draft: BloomDraft,
     ) {
         viewModelScope.launch {
-            repository.updateBloom(
-                bloomId,
-                name,
-                nickname,
-                flowerType,
-                seeEveryDays,
-                phoneNumber,
-                email,
-                address,
-                birthday,
-                preferredContactMethod,
-                relationshipMode,
-            )
+            repository.updateBloom(bloomId, draft)
             repository.refreshHealth()
         }
     }
@@ -132,17 +90,14 @@ class GardenViewModel(
         }
     }
 
-    fun completeFertilize(bloomId: Long) {
+    fun completeHangout(bloomId: Long) {
         viewModelScope.launch {
-            repository.completeFertilize(bloomId)
+            repository.completeHangout(bloomId)
             repository.refreshHealth()
         }
     }
 
     fun todayKey(): String = BloomCare.todayKey()
-
-    fun waterPoints(): Int = BloomCare.waterPointsThisWeek()
-
     fun refreshHealth() {
         viewModelScope.launch {
             repository.refreshHealth()
@@ -171,7 +126,7 @@ class GardenViewModel(
         val suggestion = _recentCallSuggestion.value ?: return
         viewModelScope.launch {
             callLogRepository.clearDismissedSuggestion()
-            repository.waterThisWeek(suggestion.bloomId)
+            repository.logCheckIn(suggestion.bloomId)
             repository.refreshHealth()
             _recentCallSuggestion.value = callLogRepository.findRecentSuggestion(repository.currentBlooms())
         }

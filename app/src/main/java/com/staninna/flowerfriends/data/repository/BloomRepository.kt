@@ -8,6 +8,7 @@ import com.staninna.flowerfriends.data.toEntity
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.Bloom
+import com.staninna.flowerfriends.domain.model.BloomDraft
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import com.staninna.flowerfriends.domain.model.RelationshipMode
 import kotlinx.coroutines.flow.Flow
@@ -56,34 +57,24 @@ class BloomRepository(
         }
     }
 
-    suspend fun addBloom(
-        name: String,
-        nickname: String?,
-        flowerType: FlowerType,
-        seeEveryDays: Int,
-        phoneNumber: String?,
-        email: String?,
-        address: String?,
-        birthday: String?,
-        preferredContactMethod: PreferredContactMethod?,
-        relationshipMode: RelationshipMode,
-    ) {
+    suspend fun addBloom(draft: BloomDraft) {
         val today = BloomCare.todayKey()
         bloomDao.insert(
             Bloom(
                 id = 0,
-                name = name,
-                nickname = nickname,
-                flowerType = flowerType,
-                seeEveryDays = seeEveryDays,
+                name = draft.name,
+                nickname = draft.nickname,
+                flowerType = draft.flowerType,
+                seeEveryDays = draft.seeEveryDays,
                 health = 80.0,
                 healthUpdatedAt = today,
-                phoneNumber = phoneNumber,
-                email = email,
-                address = address,
-                birthday = birthday,
-                preferredContactMethod = preferredContactMethod,
-                relationshipMode = relationshipMode,
+                phoneNumber = draft.phoneNumber,
+                email = draft.email,
+                address = draft.address,
+                birthday = draft.birthday,
+                contactLookupKey = draft.contactLookupKey,
+                preferredContactMethod = draft.preferredContactMethod,
+                relationshipMode = draft.relationshipMode,
                 lastInPersonAt = null,
                 plannedDate = null,
                 planNote = "",
@@ -96,31 +87,23 @@ class BloomRepository(
 
     suspend fun updateBloom(
         bloomId: Long,
-        name: String,
-        nickname: String?,
-        flowerType: FlowerType,
-        seeEveryDays: Int,
-        phoneNumber: String?,
-        email: String?,
-        address: String?,
-        birthday: String?,
-        preferredContactMethod: PreferredContactMethod?,
-        relationshipMode: RelationshipMode,
+        draft: BloomDraft,
     ) {
         database.withTransaction {
             val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
             bloomDao.update(
                 current.copy(
-                    name = name,
-                    nickname = nickname,
-                    flowerType = flowerType,
-                    seeEveryDays = seeEveryDays,
-                    phoneNumber = phoneNumber,
-                    email = email,
-                    address = address,
-                    birthday = birthday,
-                    preferredContactMethod = preferredContactMethod,
-                    relationshipMode = relationshipMode,
+                    name = draft.name,
+                    nickname = draft.nickname,
+                    flowerType = draft.flowerType,
+                    seeEveryDays = draft.seeEveryDays,
+                    phoneNumber = draft.phoneNumber,
+                    email = draft.email,
+                    address = draft.address,
+                    birthday = draft.birthday,
+                    contactLookupKey = draft.contactLookupKey,
+                    preferredContactMethod = draft.preferredContactMethod,
+                    relationshipMode = draft.relationshipMode,
                 ).toEntity(),
             )
         }
@@ -130,11 +113,11 @@ class BloomRepository(
         bloomDao.delete(bloomId)
     }
 
-    suspend fun waterThisWeek(bloomId: Long) {
+    suspend fun logCheckIn(bloomId: Long) {
         val today = LocalDate.now()
         database.withTransaction {
             val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
-            bloomDao.update(BloomCare.waterThisWeek(current, today).toEntity())
+            bloomDao.update(BloomCare.logCheckIn(current, today).toEntity())
         }
     }
 
@@ -162,11 +145,11 @@ class BloomRepository(
         }
     }
 
-    suspend fun completeFertilize(bloomId: Long) {
+    suspend fun completeHangout(bloomId: Long) {
         val today = LocalDate.now()
         database.withTransaction {
             val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
-            bloomDao.update(BloomCare.completeFertilize(current, today).toEntity())
+            bloomDao.update(BloomCare.completeHangout(current, today).toEntity())
         }
     }
 

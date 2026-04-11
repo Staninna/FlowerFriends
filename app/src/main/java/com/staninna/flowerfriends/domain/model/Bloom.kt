@@ -12,6 +12,7 @@ data class Bloom(
     val email: String?,
     val address: String?,
     val birthday: String?,
+    val contactLookupKey: String?,
     val preferredContactMethod: PreferredContactMethod?,
     val relationshipMode: RelationshipMode,
     val lastInPersonAt: String?,

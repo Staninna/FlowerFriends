@@ -28,11 +28,17 @@ class CallLogRepository(
 ) {
     suspend fun findRecentSuggestion(blooms: List<Bloom>): RecentCallSuggestion? = withContext(Dispatchers.IO) {
         if (!hasPermission()) return@withContext null
-        val candidateBlooms = blooms.filter {
-            !it.phoneNumber.isNullOrBlank() &&
-                (it.preferredContactMethod == null || it.preferredContactMethod == PreferredContactMethod.CALL)
+        val now = Instant.now()
+        val lastScanAt = preferences.lastCallLogScanAt()
+        val scanStartMillis = lastScanStart(now, lastScanAt)
+        val scanEndMillis = now.toEpochMilli()
+
+        val candidateBlooms = blooms.filter { !it.phoneNumber.isNullOrBlank() }
+            .sortedByDescending { it.preferredContactMethod == PreferredContactMethod.CALL }
+        if (candidateBlooms.isEmpty()) {
+            preferences.setLastCallLogScanAt(scanEndMillis)
+            return@withContext null
         }
-        if (candidateBlooms.isEmpty()) return@withContext null
 
         val byNormalizedNumber = candidateBlooms
             .mapNotNull { bloom ->
@@ -42,8 +48,6 @@ class CallLogRepository(
             }
             .associateBy({ it.first.takeLast(8) }, { it.second })
 
-        val now = Instant.now()
-        val cutoffMillis = now.minus(2, ChronoUnit.DAYS).toEpochMilli()
         val dismissedKey = preferences.dismissedCallSuggestionKey()
         val projection = arrayOf(
             CallLog.Calls.NUMBER,
@@ -52,9 +56,9 @@ class CallLogRepository(
             CallLog.Calls.DURATION,
         )
         val selection = "${CallLog.Calls.DATE} >= ? AND ${CallLog.Calls.DURATION} > 0"
-        val args = arrayOf(cutoffMillis.toString())
+        val args = arrayOf(scanStartMillis.toString())
 
-        context.contentResolver.query(
+        val suggestion = context.contentResolver.query(
             CallLog.Calls.CONTENT_URI,
             projection,
             selection,
@@ -74,19 +78,23 @@ class CallLogRepository(
                 if (bloom.lastChattedAt == LocalDate.now().toString()) continue
 
                 val timestamp = cursor.getLong(dateIndex)
+                if (timestamp > scanEndMillis) continue
                 val key = "${bloom.id}:$timestamp"
                 if (dismissedKey == key) continue
 
-                return@withContext RecentCallSuggestion(
+                return@use RecentCallSuggestion(
                     key = key,
                     bloomId = bloom.id,
                     bloomName = bloom.nickname?.takeIf { it.isNotBlank() } ?: bloom.name,
                     relativeLabel = relativeTimeLabel(timestamp),
                 )
             }
+            null
         }
 
-        null
+        preferences.setLastCallLogScanAt(scanEndMillis)
+
+        suggestion
     }
 
     suspend fun dismissSuggestion(key: String) {
@@ -115,6 +123,14 @@ class CallLogRepository(
             days <= 0 -> "today"
             days == 1L -> "yesterday"
             else -> "$days days ago"
+        }
+    }
+
+    private fun lastScanStart(now: Instant, lastScanAt: Long?): Long {
+        return if (lastScanAt == null) {
+            now.minus(30, ChronoUnit.DAYS).toEpochMilli()
+        } else {
+            Instant.ofEpochMilli(lastScanAt).minus(2, ChronoUnit.DAYS).toEpochMilli()
         }
     }
 }

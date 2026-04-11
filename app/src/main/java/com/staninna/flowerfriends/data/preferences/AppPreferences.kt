@@ -24,6 +24,8 @@ interface AppPreferences {
     suspend fun setLastReminderDay(day: String)
     suspend fun dismissedCallSuggestionKey(): String?
     suspend fun setDismissedCallSuggestionKey(key: String?)
+    suspend fun lastCallLogScanAt(): Long?
+    suspend fun setLastCallLogScanAt(timestamp: Long)
 }
 
 private val Context.dataStore by preferencesDataStore(name = "flowerfriends_prefs")
@@ -93,6 +95,16 @@ class DataStoreAppPreferences(
             }
         }
     }
+
+    override suspend fun lastCallLogScanAt(): Long? = context.dataStore.data
+        .map { prefs -> prefs[Keys.LastCallLogScanAt] }
+        .first()
+
+    override suspend fun setLastCallLogScanAt(timestamp: Long) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LastCallLogScanAt] = timestamp
+        }
+    }
 }
 
 private object Keys {
@@ -101,4 +113,5 @@ private object Keys {
     val ReminderHour: Preferences.Key<Int> = androidx.datastore.preferences.core.intPreferencesKey("reminder_hour")
     val LastReminderDay: Preferences.Key<String> = stringPreferencesKey("last_reminder_day")
     val DismissedCallSuggestionKey: Preferences.Key<String> = stringPreferencesKey("dismissed_call_suggestion_key")
+    val LastCallLogScanAt: Preferences.Key<Long> = androidx.datastore.preferences.core.longPreferencesKey("last_call_log_scan_at")
 }

@@ -108,7 +108,7 @@ object BloomCare {
         )
     }
 
-    fun waterThisWeek(bloom: Bloom, at: LocalDate): Bloom {
+    fun logCheckIn(bloom: Bloom, at: LocalDate): Bloom {
         val dayKey = localDateKey(at)
         return bloom.copy(
             health = derivedHealth(bloom.copy(lastChattedAt = dayKey), at),
@@ -118,7 +118,7 @@ object BloomCare {
         )
     }
 
-    fun completeFertilize(bloom: Bloom, at: LocalDate): Bloom {
+    fun completeHangout(bloom: Bloom, at: LocalDate): Bloom {
         val dayKey = localDateKey(at)
         return bloom.copy(
             health = derivedHealth(
@@ -155,6 +155,4 @@ object BloomCare {
             everyDays = days,
         )
     }
-
-    fun waterPointsThisWeek(): Int = 0
 }
