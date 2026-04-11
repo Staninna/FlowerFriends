@@ -6,11 +6,12 @@ MAIN_BRANCH=main
 RELEASE_BRANCH=release
 VERSION_FILE=version.properties
 NO_BUMP=0
+SET_VERSION=""
 
 cd "$(dirname "$0")"
 
 usage() {
-  echo "Usage: ./release.sh [--no-bump]"
+  echo "Usage: ./release.sh [--no-bump] [--version [VERSION]]"
 }
 
 parse_args() {
@@ -18,6 +19,16 @@ parse_args() {
     case "$1" in
       --no-bump)
         NO_BUMP=1
+        ;;
+      --version)
+        if [[ $# -gt 1 && ! "$2" =~ ^- ]]; then
+          SET_VERSION="$2"
+          shift
+        else
+          read_version
+          echo "v$VERSION_NAME ($VERSION_CODE)"
+          exit 0
+        fi
         ;;
       -h|--help)
         usage
@@ -133,7 +144,14 @@ parse_args "$@"
 require_clean_tree
 require_branch
 read_version
-if [[ "$NO_BUMP" -eq 0 ]]; then
+
+if [[ -n "$SET_VERSION" ]]; then
+  VERSION_NAME="$SET_VERSION"
+  VERSION_CODE=$((VERSION_CODE + 1))
+  write_version
+  git add "$VERSION_FILE"
+  git commit -m "Bump version to v$VERSION_NAME"
+elif [[ "$NO_BUMP" -eq 0 ]]; then
   pick_bump
   bump_version "$BUMP"
   write_version
