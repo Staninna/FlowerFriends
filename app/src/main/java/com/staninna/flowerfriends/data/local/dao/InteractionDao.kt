@@ -12,6 +12,9 @@ interface InteractionDao {
     @Query("SELECT * FROM interactions WHERE bloomId = :bloomId ORDER BY happenedAt DESC")
     fun observeForBloom(bloomId: Long): Flow<List<InteractionEntity>>
 
+    @Query("SELECT * FROM interactions WHERE bloomId = :bloomId ORDER BY happenedAt DESC LIMIT :limit")
+    fun observeRecentForBloom(bloomId: Long, limit: Int): Flow<List<InteractionEntity>>
+
     @Query("SELECT COUNT(*) FROM interactions WHERE bloomId = :bloomId")
     suspend fun countForBloom(bloomId: Long): Int
 

@@ -8,6 +8,8 @@ import com.staninna.flowerfriends.data.toEntity
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.BloomDraft
+import com.staninna.flowerfriends.domain.model.Interaction
+import com.staninna.flowerfriends.domain.model.InteractionType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -16,6 +18,7 @@ class BloomRepository(
     private val database: AppDatabase,
 ) {
     private val bloomDao = database.bloomDao()
+    private val interactionDao = database.interactionDao()
 
     fun observeBlooms(): Flow<List<Bloom>> = bloomDao.observeBlooms().map { entities ->
         val today = LocalDate.now()
@@ -31,6 +34,13 @@ class BloomRepository(
             .map { it.toDomain() }
             .map { BloomCare.reconcile(it, today) }
             .sortedBy { it.health }
+    }
+
+    fun observeRecentInteractions(
+        bloomId: Long,
+        limit: Int = 5,
+    ): Flow<List<Interaction>> = interactionDao.observeRecentForBloom(bloomId, limit).map { entities ->
+        entities.map { it.toDomain() }
     }
 
     suspend fun seedIfEmpty() {
@@ -99,11 +109,7 @@ class BloomRepository(
     }
 
     suspend fun logCheckIn(bloomId: Long) {
-        val today = LocalDate.now()
-        database.withTransaction {
-            val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
-            bloomDao.update(BloomCare.logCheckIn(current, today).toEntity())
-        }
+        logInteraction(bloomId, InteractionType.TEXTED)
     }
 
     suspend fun savePlan(bloomId: Long, plannedDate: String, note: String) {
@@ -131,10 +137,31 @@ class BloomRepository(
     }
 
     suspend fun completeHangout(bloomId: Long) {
+        logInteraction(bloomId, InteractionType.HUNG_OUT)
+    }
+
+    suspend fun logInteraction(
+        bloomId: Long,
+        type: InteractionType,
+        note: String = "",
+    ) {
         val today = LocalDate.now()
         database.withTransaction {
             val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
-            bloomDao.update(BloomCare.completeHangout(current, today).toEntity())
+            val updatedBloom = when (type) {
+                InteractionType.HUNG_OUT -> BloomCare.completeHangout(current, today)
+                else -> BloomCare.logCheckIn(current, today)
+            }
+            bloomDao.update(updatedBloom.toEntity())
+            interactionDao.insert(
+                Interaction(
+                    id = 0,
+                    bloomId = bloomId,
+                    type = type,
+                    happenedAt = System.currentTimeMillis(),
+                    note = note,
+                ).toEntity(),
+            )
         }
     }
 

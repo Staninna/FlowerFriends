@@ -71,6 +71,8 @@ import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.BloomDraft
 import com.staninna.flowerfriends.domain.model.FlowerType
+import com.staninna.flowerfriends.domain.model.Interaction
+import com.staninna.flowerfriends.domain.model.InteractionType
 import com.staninna.flowerfriends.domain.model.RelationshipMode
 import com.staninna.flowerfriends.ui.flowerImageForHealth
 import com.staninna.flowerfriends.ui.theme.BlossomPalette
@@ -99,6 +101,7 @@ import java.time.LocalDate
 @Composable
 fun GardenScreen(
     blooms: List<Bloom>,
+    recentInteractions: List<Interaction>,
     recentCallSuggestion: RecentCallSuggestion?,
     remindersEnabled: Boolean,
     callLogEnabled: Boolean,
@@ -109,15 +112,17 @@ fun GardenScreen(
     onToggleCallLog: () -> Unit,
     onSetReminderHour: (Int) -> Unit,
     onSendTestNotification: () -> Unit,
+    onSelectBloom: (Long?) -> Unit,
     onConfirmRecentCall: () -> Unit,
     onDismissRecentCall: () -> Unit,
-    onLogCheckIn: (Long) -> Unit,
+    onLogCheckIn: (Long, String) -> Unit,
+    onLogInteraction: (Long, InteractionType, String) -> Unit,
     onAddBloom: (BloomDraft) -> Unit,
     onUpdateBloom: (Long, BloomDraft) -> Unit,
     onDeleteBloom: (Long) -> Unit,
     onSavePlan: (Long, String, String) -> Unit,
     onClearPlan: (Long) -> Unit,
-    onCompleteHangout: (Long) -> Unit,
+    onCompleteHangout: (Long, String) -> Unit,
     todayKey: String,
 ) {
     var selectedBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -183,7 +188,10 @@ fun GardenScreen(
                     FlowerTile(
                         bloom = bloom,
                         compact = compact,
-                        onOpen = { selectedBloomId = bloom.id },
+                        onOpen = {
+                            selectedBloomId = bloom.id
+                            onSelectBloom(bloom.id)
+                        },
                     )
                 }
 
@@ -199,17 +207,23 @@ fun GardenScreen(
         if (selectedBloom != null) {
             CareDialog(
                 bloom = selectedBloom,
+                recentInteractions = recentInteractions,
                 compact = compact,
                 todayKey = todayKey,
-                onDismiss = { selectedBloomId = null },
+                onDismiss = {
+                    selectedBloomId = null
+                    onSelectBloom(null)
+                },
                 onEdit = {
                     selectedBloomId = null
+                    onSelectBloom(null)
                     editingBloomId = selectedBloom.id
                 },
-                onLogCheckIn = { onLogCheckIn(selectedBloom.id) },
+                onLogCheckIn = { note -> onLogCheckIn(selectedBloom.id, note) },
+                onLogInteraction = { type, note -> onLogInteraction(selectedBloom.id, type, note) },
                 onSavePlan = { date, note -> onSavePlan(selectedBloom.id, date, note) },
                 onClearPlan = { onClearPlan(selectedBloom.id) },
-                onCompleteHangout = { onCompleteHangout(selectedBloom.id) },
+                onCompleteHangout = { note -> onCompleteHangout(selectedBloom.id, note) },
             )
         }
 
@@ -903,6 +917,7 @@ private fun GardenPreview() {
                     snoozedUntil = null,
                 ),
             ),
+            recentInteractions = emptyList(),
             recentCallSuggestion = RecentCallSuggestion(
                 key = "1:123",
                 bloomId = 1,
@@ -918,15 +933,17 @@ private fun GardenPreview() {
             onToggleCallLog = {},
             onSetReminderHour = {},
             onSendTestNotification = {},
+            onSelectBloom = {},
             onConfirmRecentCall = {},
             onDismissRecentCall = {},
-            onLogCheckIn = {},
+            onLogCheckIn = { _, _ -> },
+            onLogInteraction = { _, _, _ -> },
             onAddBloom = {},
             onUpdateBloom = { _, _ -> },
             onDeleteBloom = {},
             onSavePlan = { _, _, _ -> },
             onClearPlan = {},
-            onCompleteHangout = {},
+            onCompleteHangout = { _, _ -> },
             todayKey = BloomCare.todayKey(),
         )
     }

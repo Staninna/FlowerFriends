@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +36,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
+import com.staninna.flowerfriends.domain.model.Interaction
+import com.staninna.flowerfriends.domain.model.InteractionType
 import com.staninna.flowerfriends.domain.model.RelationshipMode
 import com.staninna.flowerfriends.ui.theme.BlossomPalette
 import com.staninna.flowerfriends.ui.theme.Bubblegum
@@ -53,18 +56,23 @@ import java.time.LocalDate
 @Composable
 internal fun CareDialog(
     bloom: Bloom,
+    recentInteractions: List<Interaction>,
     compact: Boolean,
     todayKey: String,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
-    onLogCheckIn: () -> Unit,
+    onLogCheckIn: (String) -> Unit,
+    onLogInteraction: (InteractionType, String) -> Unit,
     onSavePlan: (String, String) -> Unit,
     onClearPlan: () -> Unit,
-    onCompleteHangout: () -> Unit,
+    onCompleteHangout: (String) -> Unit,
 ) {
     var tab by rememberSaveable(bloom.id) { mutableStateOf("water") }
     var planDate by rememberSaveable(bloom.id, bloom.plannedDate) { mutableStateOf(bloom.plannedDate ?: todayKey) }
     var planNote by rememberSaveable(bloom.id, bloom.planNote) { mutableStateOf(bloom.planNote) }
+    var selectedInteractionType by rememberSaveable(bloom.id) { mutableStateOf(InteractionType.TEXTED) }
+    var interactionNote by rememberSaveable(bloom.id) { mutableStateOf("") }
+    var hangoutNote by rememberSaveable(bloom.id) { mutableStateOf("") }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -160,9 +168,40 @@ internal fun CareDialog(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = BlossomPalette.mutedText,
                             )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                waterInteractionTypes.forEach { type ->
+                                    StickerChip(
+                                        text = type.label,
+                                        selected = selectedInteractionType == type,
+                                        onClick = { selectedInteractionType = type },
+                                        selectedColor = Color(0xFFD7ECFF),
+                                    )
+                                }
+                            }
+                            StickerTextField(
+                                value = interactionNote,
+                                onValueChange = { interactionNote = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = "Note",
+                                placeholder = {
+                                    Text("Tiny context, optional")
+                                },
+                                minLines = 2,
+                            )
                             StickerButton(
-                                text = "Log check-in",
-                                onClick = onLogCheckIn,
+                                text = "Log ${selectedInteractionType.label.lowercase()}",
+                                onClick = {
+                                    val note = interactionNote.trim()
+                                    if (selectedInteractionType == InteractionType.TEXTED) {
+                                        onLogCheckIn(note)
+                                    } else {
+                                        onLogInteraction(selectedInteractionType, note)
+                                    }
+                                    interactionNote = ""
+                                },
                                 containerColor = Color(0xFFD7ECFF),
                                 contentColor = Ink,
                             )
@@ -195,10 +234,23 @@ internal fun CareDialog(
                                         color = BlossomPalette.mutedText,
                                     )
                                 }
+                                StickerTextField(
+                                    value = hangoutNote,
+                                    onValueChange = { hangoutNote = it },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = "What happened",
+                                    placeholder = {
+                                        Text("Coffee after work, long walk, quick catch-up")
+                                    },
+                                    minLines = 2,
+                                )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     StickerButton(
                                         text = "We met",
-                                        onClick = onCompleteHangout,
+                                        onClick = {
+                                            onCompleteHangout(hangoutNote.trim())
+                                            hangoutNote = ""
+                                        },
                                         modifier = Modifier.weight(1f),
                                         containerColor = Color(0xFFDDF5D6),
                                     )
@@ -230,6 +282,65 @@ internal fun CareDialog(
                                     containerColor = Color(0xFFDDF5D6),
                                 )
                             }
+                        }
+                    }
+
+                    HorizontalDivider(color = BlossomPalette.subtleStroke, thickness = 2.dp)
+                    RecentCareSection(recentInteractions = recentInteractions)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentCareSection(
+    recentInteractions: List<Interaction>,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        StickerSectionTitle(
+            eyebrow = "Timeline",
+            title = "Recent care",
+            body = "Last five logged actions.",
+        )
+        if (recentInteractions.isEmpty()) {
+            Text(
+                text = "No care logged yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = BlossomPalette.mutedText,
+            )
+        } else {
+            recentInteractions.forEach { interaction ->
+                StickerSurface(
+                    borderColor = BlossomPalette.subtleStroke,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = interaction.type.label,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Ink,
+                            )
+                            Text(
+                                text = interactionRelativeLabel(interaction.happenedAt),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BlossomPalette.mutedText,
+                            )
+                        }
+                        if (interaction.note.isNotBlank()) {
+                            Text(
+                                text = interaction.note,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BlossomPalette.mutedText,
+                            )
                         }
                     }
                 }
@@ -318,5 +429,26 @@ private fun careRelativeDateLabel(value: String?, empty: String): String {
         else -> value
     }
 }
+
+private fun interactionRelativeLabel(timestamp: Long): String {
+    val date = java.time.Instant.ofEpochMilli(timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    return careRelativeDateLabel(BloomCare.localDateKey(date), BloomCare.localDateKey(date))
+}
+
+private val waterInteractionTypes = listOf(
+    InteractionType.TEXTED,
+    InteractionType.CALLED,
+    InteractionType.SENT_MEME,
+    InteractionType.CUSTOM,
+)
+
+private val InteractionType.label: String
+    get() = when (this) {
+        InteractionType.TEXTED -> "Texted"
+        InteractionType.CALLED -> "Called"
+        InteractionType.HUNG_OUT -> "Hung out"
+        InteractionType.SENT_MEME -> "Sent meme"
+        InteractionType.CUSTOM -> "Custom"
+    }
 
 private val CareCloudColor = Color(0xFFFFFCF4)

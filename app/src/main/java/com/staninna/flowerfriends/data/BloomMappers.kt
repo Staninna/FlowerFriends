@@ -39,6 +39,14 @@ fun Bloom.toEntity(): BloomEntity = BloomEntity(
     snoozedUntil = snoozedUntil,
 )
 
+fun InteractionEntity.toDomain(): Interaction = Interaction(
+    id = id,
+    bloomId = bloomId,
+    type = type,
+    happenedAt = happenedAt,
+    note = note,
+)
+
 fun Interaction.toEntity(): InteractionEntity = InteractionEntity(
     id = id,
     bloomId = bloomId,

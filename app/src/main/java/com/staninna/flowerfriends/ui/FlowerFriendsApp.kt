@@ -30,6 +30,7 @@ fun FlowerFriendsApp() {
         ),
     )
     val blooms by gardenViewModel.blooms.collectAsState()
+    val recentInteractions by gardenViewModel.recentInteractions.collectAsState()
     val recentCallSuggestion by gardenViewModel.recentCallSuggestion.collectAsState()
     val remindersEnabled by app.preferences.observeRemindersEnabled().collectAsState(initial = false)
     val callLogEnabled by app.preferences.observeCallLogEnabled().collectAsState(initial = false)
@@ -72,6 +73,7 @@ fun FlowerFriendsApp() {
 
     GardenScreen(
         blooms = blooms,
+        recentInteractions = recentInteractions,
         recentCallSuggestion = recentCallSuggestion,
         remindersEnabled = remindersEnabled,
         callLogEnabled = callLogEnabled,
@@ -113,15 +115,17 @@ fun FlowerFriendsApp() {
         onSendTestNotification = {
             app.reminderScheduler.sendScheduledNotificationNow()
         },
+        onSelectBloom = gardenViewModel::selectBloom,
         onConfirmRecentCall = gardenViewModel::confirmRecentCallSuggestion,
         onDismissRecentCall = gardenViewModel::dismissRecentCallSuggestion,
-        onLogCheckIn = gardenViewModel::logCheckIn,
+        onLogCheckIn = { bloomId, note -> gardenViewModel.logCheckIn(bloomId, note) },
+        onLogInteraction = { bloomId, type, note -> gardenViewModel.logInteraction(bloomId, type, note) },
         onAddBloom = gardenViewModel::addBloom,
         onUpdateBloom = gardenViewModel::updateBloom,
         onDeleteBloom = gardenViewModel::deleteBloom,
         onSavePlan = gardenViewModel::savePlan,
         onClearPlan = gardenViewModel::clearPlan,
-        onCompleteHangout = gardenViewModel::completeHangout,
+        onCompleteHangout = { bloomId, note -> gardenViewModel.completeHangout(bloomId, note) },
         todayKey = gardenViewModel.todayKey(),
     )
 }

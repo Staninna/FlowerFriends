@@ -9,14 +9,19 @@ import com.staninna.flowerfriends.data.repository.BloomRepository
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.BloomDraft
+import com.staninna.flowerfriends.domain.model.Interaction
+import com.staninna.flowerfriends.domain.model.InteractionType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class GardenViewModel(
     private val repository: BloomRepository,
     private val callLogRepository: CallLogRepository,
@@ -25,11 +30,26 @@ class GardenViewModel(
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
     private val _recentCallSuggestion = MutableStateFlow<RecentCallSuggestion?>(null)
     val recentCallSuggestion: StateFlow<RecentCallSuggestion?> = _recentCallSuggestion.asStateFlow()
+    private val selectedBloomId = MutableStateFlow<Long?>(null)
 
     val blooms: StateFlow<List<Bloom>> = repository.observeBlooms()
         .catch { throwable ->
             _errorMessage.value = throwable.message ?: "Garden broke."
             emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList(),
+        )
+
+    val recentInteractions: StateFlow<List<Interaction>> = selectedBloomId
+        .flatMapLatest { bloomId ->
+            if (bloomId == null) {
+                flowOf(emptyList())
+            } else {
+                repository.observeRecentInteractions(bloomId)
+            }
         }
         .stateIn(
             scope = viewModelScope,
@@ -45,8 +65,23 @@ class GardenViewModel(
     }
 
     fun logCheckIn(bloomId: Long) {
+        logCheckIn(bloomId, "")
+    }
+
+    fun logCheckIn(
+        bloomId: Long,
+        note: String,
+    ) {
+        logInteraction(bloomId, InteractionType.TEXTED, note)
+    }
+
+    fun logInteraction(
+        bloomId: Long,
+        type: InteractionType,
+        note: String = "",
+    ) {
         viewModelScope.launch {
-            repository.logCheckIn(bloomId)
+            repository.logInteraction(bloomId, type, note)
             repository.refreshHealth()
             refreshRecentCallSuggestion()
         }
@@ -89,11 +124,18 @@ class GardenViewModel(
         }
     }
 
-    fun completeHangout(bloomId: Long) {
+    fun completeHangout(
+        bloomId: Long,
+        note: String = "",
+    ) {
         viewModelScope.launch {
-            repository.completeHangout(bloomId)
+            repository.logInteraction(bloomId, InteractionType.HUNG_OUT, note)
             repository.refreshHealth()
         }
+    }
+
+    fun selectBloom(bloomId: Long?) {
+        selectedBloomId.value = bloomId
     }
 
     fun todayKey(): String = BloomCare.todayKey()
@@ -136,7 +178,7 @@ class GardenViewModel(
         val suggestion = _recentCallSuggestion.value ?: return
         viewModelScope.launch {
             callLogRepository.clearDismissedSuggestion()
-            repository.logCheckIn(suggestion.bloomId)
+            repository.logInteraction(suggestion.bloomId, InteractionType.CALLED)
             repository.refreshHealth()
             _recentCallSuggestion.value = callLogRepository.findRecentSuggestion(repository.currentBlooms())
         }
