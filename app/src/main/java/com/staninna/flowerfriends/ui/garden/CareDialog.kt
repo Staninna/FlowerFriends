@@ -1,5 +1,7 @@
 package com.staninna.flowerfriends.ui.garden
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,11 +28,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -67,12 +71,15 @@ internal fun CareDialog(
     onClearPlan: () -> Unit,
     onCompleteHangout: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     var tab by rememberSaveable(bloom.id) { mutableStateOf("water") }
     var planDate by rememberSaveable(bloom.id, bloom.plannedDate) { mutableStateOf(bloom.plannedDate ?: todayKey) }
     var planNote by rememberSaveable(bloom.id, bloom.planNote) { mutableStateOf(bloom.planNote) }
     var selectedInteractionType by rememberSaveable(bloom.id) { mutableStateOf(InteractionType.TEXTED) }
     var interactionNote by rememberSaveable(bloom.id) { mutableStateOf("") }
     var hangoutNote by rememberSaveable(bloom.id) { mutableStateOf("") }
+    val linkedContact = remember(bloom.id, bloom.contactLookupKey) { bloom.contactLookupKey }
+        ?.let { lookupKey -> loadLinkedContactSummary(context, lookupKey) }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -133,12 +140,58 @@ internal fun CareDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    if (!bloom.contactLookupKey.isNullOrBlank()) {
+                    if (linkedContact != null) {
                         Text(
-                            text = "Contact linked",
+                            text = "Linked contact: ${linkedContact.displayName ?: "Saved contact"}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = BlossomPalette.mutedText,
                         )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            StickerButton(
+                                text = "Text",
+                                onClick = {
+                                    openExternal(
+                                        context,
+                                        Intent(
+                                            Intent.ACTION_SENDTO,
+                                            Uri.parse("smsto:${Uri.encode(linkedContact.phoneNumber.orEmpty())}"),
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.width(104.dp),
+                                enabled = !linkedContact.phoneNumber.isNullOrBlank(),
+                                containerColor = Color(0xFFD7ECFF),
+                            )
+                            StickerButton(
+                                text = "Call",
+                                onClick = {
+                                    openExternal(
+                                        context,
+                                        Intent(
+                                            Intent.ACTION_DIAL,
+                                            Uri.parse("tel:${Uri.encode(linkedContact.phoneNumber.orEmpty())}"),
+                                        ),
+                                    )
+                                },
+                                modifier = Modifier.width(104.dp),
+                                enabled = !linkedContact.phoneNumber.isNullOrBlank(),
+                                containerColor = Color(0xFFE8DFFF),
+                            )
+                            StickerButton(
+                                text = "Open",
+                                onClick = {
+                                    linkedContact.contactUri?.let { uri ->
+                                        openExternal(context, Intent(Intent.ACTION_VIEW, uri))
+                                    }
+                                },
+                                modifier = Modifier.width(104.dp),
+                                enabled = linkedContact.contactUri != null,
+                                containerColor = Color(0xFFDDF5D6),
+                            )
+                        }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -452,3 +505,13 @@ private val InteractionType.label: String
     }
 
 private val CareCloudColor = Color(0xFFFFFCF4)
+
+private fun openExternal(
+    context: android.content.Context,
+    intent: Intent,
+) {
+    val safeIntent = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val activity = safeIntent.resolveActivity(context.packageManager) ?: return
+    safeIntent.setPackage(activity.packageName)
+    context.startActivity(safeIntent)
+}

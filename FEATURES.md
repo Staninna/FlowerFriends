@@ -40,6 +40,7 @@ Each bloom stores:
 - Tapping bloom opens care dialog.
 - Extra tile opens add dialog.
 - Settings dialog controls reminders, reminder time, call-log integration, and test notification.
+- Linked blooms get direct `Text`, `Call`, and `Open` contact actions inside care dialog.
 
 ## Adding And Editing Blooms
 
