@@ -1,6 +1,7 @@
 package com.staninna.flowerfriends.ui.garden
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.animateContentSize
@@ -588,8 +589,13 @@ private fun openExternal(
     context: android.content.Context,
     intent: Intent,
 ) {
-    val safeIntent = intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val activity = safeIntent.resolveActivity(context.packageManager) ?: return
-    safeIntent.setPackage(activity.packageName)
-    context.startActivity(safeIntent)
+    val safeIntent = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (safeIntent.data?.scheme == "content") {
+        safeIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(safeIntent)
+    } catch (_: ActivityNotFoundException) {
+    } catch (_: SecurityException) {
+    }
 }
