@@ -9,6 +9,7 @@ import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
+import com.staninna.flowerfriends.domain.model.RelationshipMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -65,6 +66,7 @@ class BloomRepository(
         address: String?,
         birthday: String?,
         preferredContactMethod: PreferredContactMethod?,
+        relationshipMode: RelationshipMode,
     ) {
         val today = BloomCare.todayKey()
         bloomDao.insert(
@@ -81,6 +83,7 @@ class BloomRepository(
                 address = address,
                 birthday = birthday,
                 preferredContactMethod = preferredContactMethod,
+                relationshipMode = relationshipMode,
                 lastInPersonAt = null,
                 plannedDate = null,
                 planNote = "",
@@ -102,6 +105,7 @@ class BloomRepository(
         address: String?,
         birthday: String?,
         preferredContactMethod: PreferredContactMethod?,
+        relationshipMode: RelationshipMode,
     ) {
         database.withTransaction {
             val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
@@ -116,6 +120,7 @@ class BloomRepository(
                     address = address,
                     birthday = birthday,
                     preferredContactMethod = preferredContactMethod,
+                    relationshipMode = relationshipMode,
                 ).toEntity(),
             )
         }

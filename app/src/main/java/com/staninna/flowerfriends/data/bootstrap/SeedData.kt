@@ -2,6 +2,7 @@ package com.staninna.flowerfriends.data.bootstrap
 
 import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.Bloom
+import com.staninna.flowerfriends.domain.model.RelationshipMode
 
 fun buildSeedBlooms(today: String): List<Bloom> = listOf(
     Bloom(
@@ -17,6 +18,7 @@ fun buildSeedBlooms(today: String): List<Bloom> = listOf(
         address = null,
         birthday = null,
         preferredContactMethod = null,
+        relationshipMode = RelationshipMode.NEARBY,
         lastInPersonAt = null,
         plannedDate = null,
         planNote = "",
@@ -37,6 +39,7 @@ fun buildSeedBlooms(today: String): List<Bloom> = listOf(
         address = null,
         birthday = null,
         preferredContactMethod = null,
+        relationshipMode = RelationshipMode.MIXED,
         lastInPersonAt = null,
         plannedDate = null,
         planNote = "",
@@ -57,6 +60,7 @@ fun buildSeedBlooms(today: String): List<Bloom> = listOf(
         address = null,
         birthday = null,
         preferredContactMethod = null,
+        relationshipMode = RelationshipMode.ONLINE,
         lastInPersonAt = null,
         plannedDate = null,
         planNote = "",
@@ -77,6 +81,7 @@ fun buildSeedBlooms(today: String): List<Bloom> = listOf(
         address = null,
         birthday = null,
         preferredContactMethod = null,
+        relationshipMode = RelationshipMode.LONG_DISTANCE,
         lastInPersonAt = null,
         plannedDate = null,
         planNote = "",

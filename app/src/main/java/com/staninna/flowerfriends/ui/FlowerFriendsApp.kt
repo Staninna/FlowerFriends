@@ -100,6 +100,9 @@ fun FlowerFriendsApp() {
                 app.reminderScheduler.scheduleDailyReminders()
             }
         },
+        onSendTestNotification = {
+            app.reminderScheduler.sendScheduledNotificationNow()
+        },
         onConfirmRecentCall = gardenViewModel::confirmRecentCallSuggestion,
         onDismissRecentCall = gardenViewModel::dismissRecentCallSuggestion,
         onWaterThisWeek = gardenViewModel::waterThisWeek,

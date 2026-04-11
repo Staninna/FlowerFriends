@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit
 
 interface ReminderScheduler {
     fun scheduleDailyReminders()
+    fun sendScheduledNotificationNow()
 }
 
 class WorkManagerReminderScheduler(
@@ -55,6 +56,21 @@ class WorkManagerReminderScheduler(
             ExistingWorkPolicy.REPLACE,
             request,
         )
+    }
+
+    override fun sendScheduledNotificationNow() {
+        val app = context.applicationContext as FlowerFriendsApplication
+        runBlocking {
+            app.repository.clearSnoozeIfExpired()
+            val reminders = app.repository.currentBlooms()
+                .filter { shouldNotify(it, LocalDate.now()) }
+                .take(3)
+            if (reminders.isEmpty()) return@runBlocking
+
+            val notifier = BloomReminderNotifier(context)
+            if (!notifier.canPostNotifications()) return@runBlocking
+            notifier.notify(reminders)
+        }
     }
 }
 
@@ -132,12 +148,11 @@ private fun shouldNotify(
     val snoozedUntil = BloomCare.parseLocalDateKey(bloom.snoozedUntil)
     if (snoozedUntil != null && snoozedUntil.isAfter(today)) return false
 
-    val daysSinceChat = BloomCare.diffCalendarDays(bloom.lastChattedAt, today)
     val planTomorrow = bloom.plannedDate == BloomCare.localDateKey(today.plusDays(1))
-    return bloom.health <= 55.0 || daysSinceChat >= bloom.seeEveryDays || planTomorrow
+    return BloomCare.careBand(bloom.health) == BloomCare.CareBand.NEEDS_CARE || planTomorrow
 }
 
-private class BloomReminderNotifier(
+class BloomReminderNotifier(
     private val context: Context,
 ) {
     fun canPostNotifications(): Boolean {

@@ -5,6 +5,7 @@ import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.BloomState
 import com.staninna.flowerfriends.domain.model.InteractionType
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
+import com.staninna.flowerfriends.domain.model.RelationshipMode
 
 class DatabaseConverters {
     @TypeConverter
@@ -32,4 +33,12 @@ class DatabaseConverters {
 
     @TypeConverter
     fun fromPreferredContactMethod(value: PreferredContactMethod?): String? = value?.name
+
+    @TypeConverter
+    fun toRelationshipMode(value: String?): RelationshipMode = value?.let {
+        RelationshipMode.valueOf(it)
+    } ?: RelationshipMode.MIXED
+
+    @TypeConverter
+    fun fromRelationshipMode(value: RelationshipMode): String = value.name
 }

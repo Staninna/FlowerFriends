@@ -10,6 +10,7 @@ import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.PreferredContactMethod
+import com.staninna.flowerfriends.domain.model.RelationshipMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,6 +64,7 @@ class GardenViewModel(
         address: String?,
         birthday: String?,
         preferredContactMethod: PreferredContactMethod?,
+        relationshipMode: RelationshipMode,
     ) {
         viewModelScope.launch {
             repository.addBloom(
@@ -75,6 +77,7 @@ class GardenViewModel(
                 address = address,
                 birthday = birthday,
                 preferredContactMethod = preferredContactMethod,
+                relationshipMode = relationshipMode,
             )
             repository.refreshHealth()
         }
@@ -91,6 +94,7 @@ class GardenViewModel(
         address: String?,
         birthday: String?,
         preferredContactMethod: PreferredContactMethod?,
+        relationshipMode: RelationshipMode,
     ) {
         viewModelScope.launch {
             repository.updateBloom(
@@ -104,6 +108,7 @@ class GardenViewModel(
                 address,
                 birthday,
                 preferredContactMethod,
+                relationshipMode,
             )
             repository.refreshHealth()
         }

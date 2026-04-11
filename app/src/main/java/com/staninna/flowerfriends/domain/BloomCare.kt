@@ -1,17 +1,16 @@
 package com.staninna.flowerfriends.domain
 
 import com.staninna.flowerfriends.domain.model.Bloom
+import com.staninna.flowerfriends.domain.model.RelationshipMode
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private val LocalDateFormatter: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
-private const val HealthDecayPerInterval = 25.0
-private const val WaterThisWeekPoints = 5.0
 
 data class IntervalParts(
     val everyYears: Int,
@@ -21,6 +20,13 @@ data class IntervalParts(
 )
 
 object BloomCare {
+    enum class CareBand(val label: String) {
+        THRIVING("thriving"),
+        STEADY("steady"),
+        DRY("dry"),
+        NEEDS_CARE("needs care"),
+    }
+
     fun localDateKey(date: LocalDate): String = date.format(LocalDateFormatter)
 
     fun parseLocalDateKey(value: String?): LocalDate? {
@@ -46,59 +52,82 @@ object BloomCare {
 
     fun clampHealth(value: Double): Double = min(100.0, max(0.0, value))
 
-    fun healthAfterDecay(
-        health: Double,
-        healthUpdatedAt: String,
-        seeEveryDays: Int,
-        at: LocalDate,
-    ): Pair<Double, String> {
-        val days = diffCalendarDays(healthUpdatedAt, at)
-        if (days <= 0) return clampHealth(health) to healthUpdatedAt
+    fun careBand(health: Double): CareBand = when {
+        health < 25.0 -> CareBand.NEEDS_CARE
+        health < 50.0 -> CareBand.DRY
+        health < 75.0 -> CareBand.STEADY
+        else -> CareBand.THRIVING
+    }
 
-        val interval = max(1, seeEveryDays)
-        val lost = days * (HealthDecayPerInterval / interval)
-        return clampHealth(health - lost) to localDateKey(at)
+    private fun scaledCadence(cadence: Int, multiplier: Double): Int {
+        return max(1, (cadence * multiplier).roundToInt())
+    }
+
+    private fun recencyScore(daysSince: Long?, cadence: Int): Double {
+        val days = daysSince ?: return 18.0
+        val ratio = days.toDouble() / max(1, cadence)
+        return when {
+            ratio <= 0.75 -> lerp(100.0, 78.0, ratio / 0.75)
+            ratio <= 1.15 -> lerp(78.0, 58.0, (ratio - 0.75) / 0.4)
+            ratio <= 1.75 -> lerp(58.0, 32.0, (ratio - 1.15) / 0.6)
+            ratio <= 3.0 -> lerp(32.0, 6.0, (ratio - 1.75) / 1.25)
+            else -> 4.0
+        }
+    }
+
+    private fun lerp(start: Double, end: Double, fraction: Double): Double {
+        return start + (end - start) * fraction.coerceIn(0.0, 1.0)
+    }
+
+    private fun derivedHealth(bloom: Bloom, at: LocalDate): Double {
+        val cadence = max(1, bloom.seeEveryDays)
+        val daysSinceChat = bloom.lastChattedAt?.let { diffCalendarDays(it, at) }
+        val daysSinceMeet = bloom.lastInPersonAt?.let { diffCalendarDays(it, at) }
+
+        val remoteScore = recencyScore(daysSinceChat, cadence)
+        val nearbyRemoteScore = recencyScore(daysSinceChat, scaledCadence(cadence, 0.65)) * 0.82
+        val onlineRemoteScore = recencyScore(daysSinceChat, scaledCadence(cadence, 1.1))
+        val inPersonScore = recencyScore(daysSinceMeet, cadence)
+        val longDistanceMeetScore = recencyScore(daysSinceMeet, scaledCadence(cadence, 2.0)) * 0.72
+        val onlineMeetScore = recencyScore(daysSinceMeet, scaledCadence(cadence, 2.0)) * 0.6
+
+        val score = when (bloom.relationshipMode) {
+            RelationshipMode.NEARBY -> max(inPersonScore, nearbyRemoteScore)
+            RelationshipMode.LONG_DISTANCE -> max(remoteScore, longDistanceMeetScore)
+            RelationshipMode.ONLINE -> max(onlineRemoteScore, onlineMeetScore)
+            RelationshipMode.MIXED -> max(remoteScore * 0.95, inPersonScore * 0.95)
+        }
+
+        return clampHealth(score)
     }
 
     fun reconcile(bloom: Bloom, at: LocalDate): Bloom {
-        val (health, updatedAt) = healthAfterDecay(
-            health = bloom.health,
-            healthUpdatedAt = bloom.healthUpdatedAt,
-            seeEveryDays = bloom.seeEveryDays,
-            at = at,
-        )
         return bloom.copy(
-            health = health,
-            healthUpdatedAt = updatedAt,
+            health = derivedHealth(bloom, at),
+            healthUpdatedAt = localDateKey(at),
         )
     }
 
     fun waterThisWeek(bloom: Bloom, at: LocalDate): Bloom {
-        if (isWaterAlreadyLoggedThisWeek(bloom.lastWaterWeekStartKey, at)) return bloom
-
         val dayKey = localDateKey(at)
-        val reconciled = reconcile(bloom, at)
-        return reconciled.copy(
-            health = clampHealth(reconciled.health + WaterThisWeekPoints),
+        return bloom.copy(
+            health = derivedHealth(bloom.copy(lastChattedAt = dayKey), at),
             healthUpdatedAt = dayKey,
             lastChattedAt = dayKey,
             lastWaterWeekStartKey = startOfCalendarWeekKey(at),
         )
     }
 
-    fun fertilizeBoost(lastInPersonAt: String?, seeEveryDays: Int, at: LocalDate): Double {
-        val interval = max(1, seeEveryDays)
-        val daysSince = diffCalendarDays(lastInPersonAt, at).toDouble()
-        val extra = min(38.0, floor((daysSince / interval) * 14.0))
-        return 16.0 + extra
-    }
-
     fun completeFertilize(bloom: Bloom, at: LocalDate): Bloom {
         val dayKey = localDateKey(at)
-        val reconciled = reconcile(bloom, at)
-        return reconciled.copy(
-            health = clampHealth(
-                reconciled.health + fertilizeBoost(bloom.lastInPersonAt, bloom.seeEveryDays, at),
+        return bloom.copy(
+            health = derivedHealth(
+                bloom.copy(
+                    lastInPersonAt = dayKey,
+                    plannedDate = null,
+                    planNote = "",
+                ),
+                at,
             ),
             healthUpdatedAt = dayKey,
             lastInPersonAt = dayKey,
@@ -127,5 +156,5 @@ object BloomCare {
         )
     }
 
-    fun waterPointsThisWeek(): Int = WaterThisWeekPoints.toInt()
+    fun waterPointsThisWeek(): Int = 0
 }
