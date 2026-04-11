@@ -18,12 +18,21 @@ class AppUpdateChecker(
     private val latestJsonUrl: String,
 ) {
     suspend fun fetchLatest(): AppUpdateInfo = withContext(Dispatchers.IO) {
-        val connection = URL(latestJsonUrl).openConnection() as HttpURLConnection
+        val urlWithCacheBuster = if (latestJsonUrl.contains("?")) {
+            "$latestJsonUrl&t=${System.currentTimeMillis()}"
+        } else {
+            "$latestJsonUrl?t=${System.currentTimeMillis()}"
+        }
+        val connection = URL(urlWithCacheBuster).openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
         connection.connectTimeout = 10_000
         connection.readTimeout = 10_000
         connection.instanceFollowRedirects = true
+        connection.useCaches = false
         connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
+        connection.setRequestProperty("Pragma", "no-cache")
+        connection.setRequestProperty("Expires", "0")
 
         try {
             val code = connection.responseCode
