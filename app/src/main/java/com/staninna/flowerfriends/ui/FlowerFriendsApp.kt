@@ -27,11 +27,13 @@ fun FlowerFriendsApp() {
         factory = GardenViewModel.factory(
             repository = app.repository,
             callLogRepository = app.callLogRepository,
+            appUpdateChecker = app.appUpdateChecker,
         ),
     )
     val blooms by gardenViewModel.blooms.collectAsState()
     val recentInteractions by gardenViewModel.recentInteractions.collectAsState()
     val recentCallSuggestion by gardenViewModel.recentCallSuggestion.collectAsState()
+    val updateCheckState by gardenViewModel.updateCheckState.collectAsState()
     val remindersEnabled by app.preferences.observeRemindersEnabled().collectAsState(initial = false)
     val callLogEnabled by app.preferences.observeCallLogEnabled().collectAsState(initial = false)
     val reminderHour by app.preferences.observeReminderHour().collectAsState(initial = 9)
@@ -78,6 +80,7 @@ fun FlowerFriendsApp() {
         remindersEnabled = remindersEnabled,
         callLogEnabled = callLogEnabled,
         reminderHour = reminderHour,
+        updateCheckState = updateCheckState,
         notificationPermissionNeeded = notificationPermissionNeeded,
         callLogPermissionNeeded = callLogPermissionNeeded,
         onToggleReminders = {
@@ -115,6 +118,7 @@ fun FlowerFriendsApp() {
         onSendTestNotification = {
             app.reminderScheduler.sendScheduledNotificationNow()
         },
+        onCheckForUpdates = gardenViewModel::checkForUpdates,
         onSelectBloom = gardenViewModel::selectBloom,
         onConfirmRecentCall = gardenViewModel::confirmRecentCallSuggestion,
         onDismissRecentCall = gardenViewModel::dismissRecentCallSuggestion,
