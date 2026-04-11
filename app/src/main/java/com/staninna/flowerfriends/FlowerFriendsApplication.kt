@@ -14,8 +14,8 @@ class FlowerFriendsApplication : Application() {
         Room.databaseBuilder(
             applicationContext,
             AppDatabase::class.java,
-            "flower-blooms.db",
-        ).fallbackToDestructiveMigration(dropAllTables = true).build()
+            "flower-blooms-v1.db",
+        ).build()
     }
 
     val preferences by lazy { DataStoreAppPreferences(applicationContext) }

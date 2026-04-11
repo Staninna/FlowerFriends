@@ -2,12 +2,12 @@ package com.staninna.flowerfriends.calllog
 
 import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.ContactsContract
 import android.provider.CallLog
 import androidx.core.content.ContextCompat
-import android.content.pm.PackageManager
 import com.staninna.flowerfriends.data.preferences.AppPreferences
 import com.staninna.flowerfriends.domain.model.Bloom
-import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -33,22 +33,53 @@ class CallLogRepository(
         val scanStartMillis = lastScanStart(now, lastScanAt)
         val scanEndMillis = now.toEpochMilli()
 
-        val candidateBlooms = blooms.filter { !it.phoneNumber.isNullOrBlank() }
-            .sortedByDescending { it.preferredContactMethod == PreferredContactMethod.CALL }
+        val candidateBlooms = blooms.filter { !it.contactLookupKey.isNullOrBlank() }
         if (candidateBlooms.isEmpty()) {
             preferences.setLastCallLogScanAt(scanEndMillis)
             return@withContext null
         }
 
-        val byNormalizedNumber = candidateBlooms
+        val dismissedKey = preferences.dismissedCallSuggestionKey()
+        val suggestion = findRecentSuggestionInWindow(
+            blooms = candidateBlooms,
+            scanStartMillis = scanStartMillis,
+            scanEndMillis = scanEndMillis,
+            dismissedKey = dismissedKey,
+        )
+
+        preferences.setLastCallLogScanAt(scanEndMillis)
+
+        suggestion
+    }
+
+    suspend fun findRecentSuggestionForBloom(bloom: Bloom): RecentCallSuggestion? = withContext(Dispatchers.IO) {
+        if (!preferences.callLogEnabled() || !hasPermission()) return@withContext null
+        if (bloom.contactLookupKey.isNullOrBlank()) return@withContext null
+        val now = Instant.now()
+        findRecentSuggestionInWindow(
+            blooms = listOf(bloom),
+            scanStartMillis = now.minus(30, ChronoUnit.DAYS).toEpochMilli(),
+            scanEndMillis = now.toEpochMilli(),
+            dismissedKey = preferences.dismissedCallSuggestionKey(),
+        )
+    }
+
+    private fun findRecentSuggestionInWindow(
+        blooms: List<Bloom>,
+        scanStartMillis: Long,
+        scanEndMillis: Long,
+        dismissedKey: String?,
+    ): RecentCallSuggestion? {
+        val byNormalizedNumber = blooms
             .mapNotNull { bloom ->
-                normalizePhone(bloom.phoneNumber).takeIf { it.isNotBlank() }?.let { normalized ->
-                    normalized to bloom
+                bloom.contactLookupKey?.let { lookupKey ->
+                    contactNumbersForLookupKey(lookupKey).map { normalized -> normalized to bloom }
                 }
             }
+            .flatten()
             .associateBy({ it.first.takeLast(8) }, { it.second })
+        if (byNormalizedNumber.isEmpty()) return null
 
-        val dismissedKey = preferences.dismissedCallSuggestionKey()
         val projection = arrayOf(
             CallLog.Calls.NUMBER,
             CallLog.Calls.DATE,
@@ -58,7 +89,7 @@ class CallLogRepository(
         val selection = "${CallLog.Calls.DATE} >= ? AND ${CallLog.Calls.DURATION} > 0"
         val args = arrayOf(scanStartMillis.toString())
 
-        val suggestion = context.contentResolver.query(
+        return context.contentResolver.query(
             CallLog.Calls.CONTENT_URI,
             projection,
             selection,
@@ -85,16 +116,12 @@ class CallLogRepository(
                 return@use RecentCallSuggestion(
                     key = key,
                     bloomId = bloom.id,
-                    bloomName = bloom.nickname?.takeIf { it.isNotBlank() } ?: bloom.name,
+                    bloomName = bloom.name,
                     relativeLabel = relativeTimeLabel(timestamp),
                 )
             }
             null
         }
-
-        preferences.setLastCallLogScanAt(scanEndMillis)
-
-        suggestion
     }
 
     suspend fun dismissSuggestion(key: String) {
@@ -108,10 +135,46 @@ class CallLogRepository(
     fun hasPermission(): Boolean = ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.READ_CALL_LOG,
-    ) == PackageManager.PERMISSION_GRANTED
+    ) == PackageManager.PERMISSION_GRANTED &&
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_CONTACTS,
+        ) == PackageManager.PERMISSION_GRANTED
 
     private fun normalizePhone(phoneNumber: String?): String {
         return phoneNumber.orEmpty().filter(Char::isDigit)
+    }
+
+    private fun contactNumbersForLookupKey(lookupKey: String): List<String> {
+        val contactUri = android.net.Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_LOOKUP_URI, lookupKey)
+        return context.contentResolver.query(
+            contactUri,
+            arrayOf(ContactsContract.Contacts._ID),
+            null,
+            null,
+            null,
+        )?.use { contactCursor ->
+            if (!contactCursor.moveToFirst()) return emptyList()
+            val contactId = contactCursor.getLong(
+                contactCursor.getColumnIndexOrThrow(ContactsContract.Contacts._ID),
+            )
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                "${ContactsContract.CommonDataKinds.Phone.CONTACT_ID} = ?",
+                arrayOf(contactId.toString()),
+                null,
+            )?.use { phoneCursor ->
+                val numberIndex = phoneCursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                buildList {
+                    while (phoneCursor.moveToNext()) {
+                        normalizePhone(phoneCursor.getString(numberIndex))
+                            .takeIf { it.isNotBlank() }
+                            ?.let(::add)
+                    }
+                }
+            }
+        } ?: emptyList()
     }
 
     private fun relativeTimeLabel(timestamp: Long): String {

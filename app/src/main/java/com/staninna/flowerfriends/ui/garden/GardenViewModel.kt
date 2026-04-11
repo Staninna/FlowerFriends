@@ -7,11 +7,8 @@ import com.staninna.flowerfriends.calllog.CallLogRepository
 import com.staninna.flowerfriends.calllog.RecentCallSuggestion
 import com.staninna.flowerfriends.data.repository.BloomRepository
 import com.staninna.flowerfriends.domain.BloomCare
-import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.BloomDraft
-import com.staninna.flowerfriends.domain.model.PreferredContactMethod
-import com.staninna.flowerfriends.domain.model.RelationshipMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -57,8 +54,9 @@ class GardenViewModel(
 
     fun addBloom(draft: BloomDraft) {
         viewModelScope.launch {
-            repository.addBloom(draft)
+            val bloomId = repository.addBloom(draft)
             repository.refreshHealth()
+            maybeShowRecentCallSuggestionForBloom(bloomId, draft.contactLookupKey)
         }
     }
 
@@ -69,6 +67,7 @@ class GardenViewModel(
         viewModelScope.launch {
             repository.updateBloom(bloomId, draft)
             repository.refreshHealth()
+            maybeShowRecentCallSuggestionForBloom(bloomId, draft.contactLookupKey)
         }
     }
 
@@ -107,6 +106,17 @@ class GardenViewModel(
     fun refreshRecentCallSuggestion() {
         viewModelScope.launch {
             _recentCallSuggestion.value = callLogRepository.findRecentSuggestion(repository.currentBlooms())
+        }
+    }
+
+    private suspend fun maybeShowRecentCallSuggestionForBloom(
+        bloomId: Long,
+        contactLookupKey: String?,
+    ) {
+        if (contactLookupKey.isNullOrBlank()) return
+        val bloom = repository.currentBlooms().firstOrNull { it.id == bloomId } ?: return
+        callLogRepository.findRecentSuggestionForBloom(bloom)?.let { suggestion ->
+            _recentCallSuggestion.value = suggestion
         }
     }
 

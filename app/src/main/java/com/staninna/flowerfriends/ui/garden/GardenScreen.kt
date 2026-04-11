@@ -71,7 +71,6 @@ import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.BloomDraft
 import com.staninna.flowerfriends.domain.model.FlowerType
-import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import com.staninna.flowerfriends.domain.model.RelationshipMode
 import com.staninna.flowerfriends.ui.flowerImageForHealth
 import com.staninna.flowerfriends.ui.theme.BlossomPalette
@@ -336,7 +335,6 @@ private fun GardenHeader(
                 TodayStrip(
                     overdueCount = blooms.count { isOverdue(it) },
                     plannedSoonCount = blooms.count { isPlannedSoon(it) },
-                    birthdayCount = blooms.count { isBirthdaySoon(it) },
                 )
 
                 if (recentCallSuggestion != null) {
@@ -438,7 +436,7 @@ private fun SettingsDialog(
                         title = "Recent calls",
                         body = when {
                             !callLogEnabled -> "Call log stays unused."
-                            callLogPermissionNeeded -> "Enabled in app. Waiting on call log permission."
+                            callLogPermissionNeeded -> "Enabled in app. Waiting on call log and contacts permissions."
                             else -> "Recent call suggestions are on."
                         },
                         actionLabel = if (callLogEnabled) "Turn off" else "Turn on",
@@ -479,12 +477,10 @@ private fun TestNotificationRow(
 private fun TodayStrip(
     overdueCount: Int,
     plannedSoonCount: Int,
-    birthdayCount: Int,
 ) {
     val items = buildList {
         add("$overdueCount overdue")
         if (plannedSoonCount > 0) add("$plannedSoonCount soon")
-        if (birthdayCount > 0) add("$birthdayCount birthdays")
     }
     Text(
         text = items.joinToString(" • "),
@@ -670,18 +666,11 @@ private fun FlowerTile(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = bloom.nickname?.takeIf { it.isNotBlank() } ?: bloom.name,
+                    text = bloom.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = Ink,
                     textAlign = TextAlign.Center,
                 )
-                if (!bloom.nickname.isNullOrBlank()) {
-                    Text(
-                        text = bloom.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = BlossomPalette.mutedText,
-                    )
-                }
             }
 
             HealthBar(
@@ -875,14 +864,6 @@ private fun isPlannedSoon(bloom: Bloom): Boolean {
     return !planned.isBefore(today) && !planned.isAfter(today.plusDays(2))
 }
 
-private fun isBirthdaySoon(bloom: Bloom): Boolean {
-    val birthday = BloomCare.parseLocalDateKey(bloom.birthday) ?: return false
-    val today = LocalDate.now()
-    val nextBirthday = birthday.withYear(today.year).let { if (it.isBefore(today)) it.plusYears(1) else it }
-    val days = java.time.temporal.ChronoUnit.DAYS.between(today, nextBirthday)
-    return days in 0..7
-}
-
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun GardenPreview() {
@@ -892,17 +873,11 @@ private fun GardenPreview() {
                 Bloom(
                     id = 1,
                     name = "Maya",
-                    nickname = "May",
                     flowerType = FlowerType.DAFFODIL,
                     seeEveryDays = 7,
                     health = 58.0,
                     healthUpdatedAt = BloomCare.todayKey(),
-                    phoneNumber = "+31612345678",
-                    email = "maya@example.com",
-                    address = "Nieuwmarkt 1, Amsterdam",
-                    birthday = "1996-05-18",
-                    contactLookupKey = null,
-                    preferredContactMethod = PreferredContactMethod.TEXT,
+                    contactLookupKey = "lookup-maya",
                     relationshipMode = RelationshipMode.NEARBY,
                     lastInPersonAt = null,
                     plannedDate = null,
@@ -914,17 +889,11 @@ private fun GardenPreview() {
                 Bloom(
                     id = 2,
                     name = "Rin",
-                    nickname = null,
                     flowerType = FlowerType.DAISY,
                     seeEveryDays = 5,
                     health = 42.0,
                     healthUpdatedAt = BloomCare.todayKey(),
-                    phoneNumber = null,
-                    email = null,
-                    address = null,
-                    birthday = null,
                     contactLookupKey = null,
-                    preferredContactMethod = null,
                     relationshipMode = RelationshipMode.ONLINE,
                     lastInPersonAt = null,
                     plannedDate = null,

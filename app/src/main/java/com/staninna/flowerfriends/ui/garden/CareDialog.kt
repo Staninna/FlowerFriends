@@ -1,6 +1,5 @@
 package com.staninna.flowerfriends.ui.garden
 
-import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -31,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -47,7 +45,6 @@ import com.staninna.flowerfriends.ui.theme.HealthMid
 import com.staninna.flowerfriends.ui.theme.Ink
 import com.staninna.flowerfriends.ui.theme.StickerButton
 import com.staninna.flowerfriends.ui.theme.StickerChip
-import com.staninna.flowerfriends.ui.theme.StickerListItem
 import com.staninna.flowerfriends.ui.theme.StickerSectionTitle
 import com.staninna.flowerfriends.ui.theme.StickerSurface
 import com.staninna.flowerfriends.ui.theme.StickerTextField
@@ -68,7 +65,6 @@ internal fun CareDialog(
     var tab by rememberSaveable(bloom.id) { mutableStateOf("water") }
     var planDate by rememberSaveable(bloom.id, bloom.plannedDate) { mutableStateOf(bloom.plannedDate ?: todayKey) }
     var planNote by rememberSaveable(bloom.id, bloom.planNote) { mutableStateOf(bloom.planNote) }
-    val uriHandler = LocalUriHandler.current
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -112,7 +108,7 @@ internal fun CareDialog(
                     ) {
                         StickerSectionTitle(
                             eyebrow = "Bloom",
-                            title = bloom.nickname?.takeIf { it.isNotBlank() }?.let { "${bloom.name} \"$it\"" } ?: bloom.name,
+                            title = bloom.name,
                             body = "${bloom.relationshipMode.label} rhythm",
                             modifier = Modifier.weight(1f),
                         )
@@ -129,36 +125,13 @@ internal fun CareDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    val metaLines = listOfNotNull(
-                        bloom.birthday?.takeIf { it.isNotBlank() }?.let { "Birthday $it" },
-                        bloom.address?.takeIf { it.isNotBlank() }?.let { "Near $it" },
-                    )
-                    if (metaLines.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            metaLines.forEach { line ->
-                                Text(
-                                    text = line,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = BlossomPalette.mutedText,
-                                )
-                            }
-                        }
+                    if (!bloom.contactLookupKey.isNullOrBlank()) {
+                        Text(
+                            text = "Contact linked",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = BlossomPalette.mutedText,
+                        )
                     }
-
-                    CareContactActions(
-                        phoneNumber = bloom.phoneNumber,
-                        email = bloom.email,
-                        address = bloom.address,
-                        onOpenPhone = {
-                            bloom.phoneNumber?.let { uriHandler.openUri("tel:${it.filterNot(Char::isWhitespace)}") }
-                        },
-                        onOpenEmail = {
-                            bloom.email?.let { uriHandler.openUri("mailto:$it") }
-                        },
-                        onOpenAddress = {
-                            bloom.address?.let { uriHandler.openUri("geo:0,0?q=${Uri.encode(it)}") }
-                        },
-                    )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         StickerChip(
@@ -314,33 +287,6 @@ private fun CareHealthBar(
                     color = fillColor,
                 ) {}
             }
-        }
-    }
-}
-
-@Composable
-private fun CareContactActions(
-    phoneNumber: String?,
-    email: String?,
-    address: String?,
-    onOpenPhone: () -> Unit,
-    onOpenEmail: () -> Unit,
-    onOpenAddress: () -> Unit,
-) {
-    val actions = listOfNotNull(
-        phoneNumber?.takeIf { it.isNotBlank() }?.let { Triple("Phone", it, onOpenPhone) },
-        email?.takeIf { it.isNotBlank() }?.let { Triple("Email", it, onOpenEmail) },
-        address?.takeIf { it.isNotBlank() }?.let { Triple("Address", it, onOpenAddress) },
-    )
-    if (actions.isEmpty()) return
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        actions.forEach { (label, value, action) ->
-            StickerListItem(
-                label = label,
-                value = value,
-                onClick = action,
-            )
         }
     }
 }

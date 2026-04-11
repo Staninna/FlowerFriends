@@ -6,11 +6,8 @@ import com.staninna.flowerfriends.data.local.AppDatabase
 import com.staninna.flowerfriends.data.toDomain
 import com.staninna.flowerfriends.data.toEntity
 import com.staninna.flowerfriends.domain.BloomCare
-import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.BloomDraft
-import com.staninna.flowerfriends.domain.model.PreferredContactMethod
-import com.staninna.flowerfriends.domain.model.RelationshipMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -57,23 +54,17 @@ class BloomRepository(
         }
     }
 
-    suspend fun addBloom(draft: BloomDraft) {
+    suspend fun addBloom(draft: BloomDraft): Long {
         val today = BloomCare.todayKey()
-        bloomDao.insert(
+        return bloomDao.insert(
             Bloom(
                 id = 0,
                 name = draft.name,
-                nickname = draft.nickname,
                 flowerType = draft.flowerType,
                 seeEveryDays = draft.seeEveryDays,
                 health = 80.0,
                 healthUpdatedAt = today,
-                phoneNumber = draft.phoneNumber,
-                email = draft.email,
-                address = draft.address,
-                birthday = draft.birthday,
                 contactLookupKey = draft.contactLookupKey,
-                preferredContactMethod = draft.preferredContactMethod,
                 relationshipMode = draft.relationshipMode,
                 lastInPersonAt = null,
                 plannedDate = null,
@@ -94,15 +85,9 @@ class BloomRepository(
             bloomDao.update(
                 current.copy(
                     name = draft.name,
-                    nickname = draft.nickname,
                     flowerType = draft.flowerType,
                     seeEveryDays = draft.seeEveryDays,
-                    phoneNumber = draft.phoneNumber,
-                    email = draft.email,
-                    address = draft.address,
-                    birthday = draft.birthday,
                     contactLookupKey = draft.contactLookupKey,
-                    preferredContactMethod = draft.preferredContactMethod,
                     relationshipMode = draft.relationshipMode,
                 ).toEntity(),
             )

@@ -44,14 +44,19 @@ fun FlowerFriendsApp() {
     val callLogPermissionNeeded = ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.READ_CALL_LOG,
+    ) != PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.READ_CONTACTS,
     ) != PackageManager.PERMISSION_GRANTED
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { }
     val callLogPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        val granted = grants[Manifest.permission.READ_CALL_LOG] == true &&
+            grants[Manifest.permission.READ_CONTACTS] == true
         if (granted) {
             gardenViewModel.refreshRecentCallSuggestion()
         }
@@ -88,7 +93,12 @@ fun FlowerFriendsApp() {
                 val next = !callLogEnabled
                 app.preferences.setCallLogEnabled(next)
                 if (next && callLogPermissionNeeded) {
-                    callLogPermissionLauncher.launch(Manifest.permission.READ_CALL_LOG)
+                    callLogPermissionLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.READ_CALL_LOG,
+                            Manifest.permission.READ_CONTACTS,
+                        ),
+                    )
                 } else if (!next) {
                     gardenViewModel.clearRecentCallSuggestion()
                 }

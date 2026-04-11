@@ -10,7 +10,7 @@ import com.staninna.flowerfriends.data.local.entity.InteractionEntity
 
 @Database(
     entities = [BloomEntity::class, InteractionEntity::class],
-    version = 7,
+    version = 1,
     exportSchema = false,
 )
 @TypeConverters(DatabaseConverters::class)

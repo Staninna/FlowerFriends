@@ -52,9 +52,7 @@ internal fun buildCareNotificationCopy(
     } else {
         CareNotificationCopy(
             title = if (blooms.size == 1) "${primary!!.name} needs a little care" else "${blooms.size} blooms need care",
-            body = blooms.joinToString(separator = " • ") { bloom ->
-                bloom.nickname?.takeIf { it.isNotBlank() } ?: bloom.name
-            },
+            body = blooms.joinToString(separator = " • ") { bloom -> bloom.name },
             actionLabel = "Logged check-in",
             actionBloomId = primary!!.id,
             actionKind = CareActionKind.LOG_CHECK_IN,

@@ -46,7 +46,6 @@ import com.staninna.flowerfriends.domain.IntervalParts
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.BloomDraft
 import com.staninna.flowerfriends.domain.model.FlowerType
-import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import com.staninna.flowerfriends.domain.model.RelationshipMode
 import com.staninna.flowerfriends.ui.FlowerCatalog
 import com.staninna.flowerfriends.ui.theme.BlossomPalette
@@ -73,14 +72,8 @@ internal fun AddEditBloomDialog(
 ) {
     val context = LocalContext.current
     var name by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.name ?: "") }
-    var nickname by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.nickname.orEmpty()) }
     var flowerType by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.flowerType ?: FlowerType.BLUE) }
-    var phoneNumber by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.phoneNumber.orEmpty()) }
-    var email by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.email.orEmpty()) }
-    var address by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.address.orEmpty()) }
-    var birthday by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.birthday ?: BloomCare.todayKey()) }
     var contactLookupKey by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.contactLookupKey) }
-    var preferredContactMethod by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.preferredContactMethod) }
     var relationshipMode by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.relationshipMode ?: RelationshipMode.MIXED) }
     var intervalParts by remember(initialBloom?.id) {
         mutableStateOf(
@@ -92,21 +85,12 @@ internal fun AddEditBloomDialog(
             initialBloom?.seeEveryDays?.let { it !in presetCadences.map(PresetCadence::days) } ?: false,
         )
     }
-    var showOptionalDetails by rememberSaveable(initialBloom?.id) {
-        mutableStateOf(
-            listOf(initialBloom?.nickname, initialBloom?.phoneNumber, initialBloom?.email, initialBloom?.address, initialBloom?.birthday).any { !it.isNullOrBlank() } ||
-                initialBloom?.preferredContactMethod != null,
-        )
-    }
-
     val totalDays = remember(intervalParts) { BloomCare.intervalTotalDays(intervalParts).coerceAtLeast(1) }
     val contactPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickContact(),
     ) { uri ->
         val picked = uri?.let { loadPickedContact(context, it) } ?: return@rememberLauncherForActivityResult
         if (name.isBlank()) name = picked.displayName.orEmpty()
-        picked.phoneNumber?.takeIf { it.isNotBlank() }?.let { phoneNumber = it }
-        picked.email?.takeIf { it.isNotBlank() }?.let { email = it }
         contactLookupKey = picked.lookupKey
     }
 
@@ -161,86 +145,24 @@ internal fun AddEditBloomDialog(
                         placeholder = { Text("Name") },
                     )
 
-                    StickerChip(
-                        text = if (showOptionalDetails) "Hide extra details" else "Add extra details",
-                        selected = showOptionalDetails,
-                        onClick = { showOptionalDetails = !showOptionalDetails },
-                        selectedColor = Color(0xFFF5E0E7),
-                    )
-
-                    AnimatedVisibility(showOptionalDetails) {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            StickerButton(
-                                text = if (contactLookupKey == null) "Pick contact" else "Pick contact again",
-                                onClick = { contactPicker.launch(null) },
-                                containerColor = Color(0xFFD7ECFF),
-                            )
-                            if (contactLookupKey != null) {
-                                Text(
-                                    text = "Contact linked",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = BlossomPalette.mutedText,
-                                )
-                            }
-                            StickerTextField(
-                                value = nickname,
-                                onValueChange = { nickname = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = "Nickname",
-                                singleLine = true,
-                            )
-                            StickerTextField(
-                                value = phoneNumber,
-                                onValueChange = {
-                                    phoneNumber = it
-                                    contactLookupKey = null
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = "Phone number",
-                                singleLine = true,
-                            )
-                            StickerTextField(
-                                value = email,
-                                onValueChange = {
-                                    email = it
-                                    contactLookupKey = null
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = "Email",
-                                singleLine = true,
-                            )
-                            StickerTextField(
-                                value = address,
-                                onValueChange = { address = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = "Address",
-                                minLines = 2,
-                            )
-                            DatePickerField(
-                                value = birthday,
-                                onDateSelected = { birthday = it },
-                                label = "Birthday",
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        StickerButton(
+                            text = if (contactLookupKey == null) "Link contact" else "Relink contact",
+                            onClick = { contactPicker.launch(null) },
+                            containerColor = Color(0xFFD7ECFF),
+                        )
+                        if (contactLookupKey != null) {
                             Text(
-                                text = "Preferred contact",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = Ink,
+                                text = "Contact linked",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BlossomPalette.mutedText,
                             )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                PreferredContactMethod.entries.forEach { option ->
-                                    StickerChip(
-                                        text = option.label,
-                                        selected = preferredContactMethod == option,
-                                        onClick = {
-                                            preferredContactMethod = if (preferredContactMethod == option) null else option
-                                        },
-                                        selectedColor = Color(0xFFD7ECFF),
-                                    )
-                                }
-                            }
+                            StickerChip(
+                                text = "Unlink contact",
+                                selected = false,
+                                onClick = { contactLookupKey = null },
+                                selectedColor = Color(0xFFF5E0E7),
+                            )
                         }
                     }
 
@@ -405,15 +327,9 @@ internal fun AddEditBloomDialog(
                             onSave(
                                 BloomDraft(
                                     name = name.trim(),
-                                    nickname = nickname.trim().ifBlank { null },
                                     flowerType = flowerType,
                                     seeEveryDays = totalDays,
-                                    phoneNumber = phoneNumber.trim().ifBlank { null },
-                                    email = email.trim().ifBlank { null },
-                                    address = address.trim().ifBlank { null },
-                                    birthday = birthday.takeIf { showOptionalDetails },
                                     contactLookupKey = contactLookupKey,
-                                    preferredContactMethod = preferredContactMethod,
                                     relationshipMode = relationshipMode,
                                 ),
                             )
