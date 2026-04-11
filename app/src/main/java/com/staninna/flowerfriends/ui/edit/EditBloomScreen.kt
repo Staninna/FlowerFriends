@@ -4,22 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,11 +22,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import com.staninna.flowerfriends.domain.model.FlowerType
-import com.staninna.flowerfriends.ui.theme.Cream
+import com.staninna.flowerfriends.ui.theme.BlossomPalette
 import com.staninna.flowerfriends.ui.theme.Ink
-import com.staninna.flowerfriends.ui.theme.LeafGreen
-import com.staninna.flowerfriends.ui.theme.SkyBottom
-import com.staninna.flowerfriends.ui.theme.SkyTop
+import com.staninna.flowerfriends.ui.theme.LemonPop
+import com.staninna.flowerfriends.ui.theme.MintLeaf
+import com.staninna.flowerfriends.ui.theme.StickerButton
+import com.staninna.flowerfriends.ui.theme.StickerChip
+import com.staninna.flowerfriends.ui.theme.StickerSectionTitle
+import com.staninna.flowerfriends.ui.theme.StickerSurface
+import com.staninna.flowerfriends.ui.theme.StickerTextField
+import com.staninna.flowerfriends.ui.theme.Tangerine
 
 @Composable
 fun EditBloomScreen(
@@ -49,7 +45,7 @@ fun EditBloomScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(SkyTop, SkyBottom))),
+            .background(Brush.verticalGradient(BlossomPalette.backgroundGradient)),
     ) {
         Column(
             modifier = Modifier
@@ -58,32 +54,22 @@ fun EditBloomScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Plant new bloom",
-                style = MaterialTheme.typography.headlineMedium,
-                color = Ink,
-            )
-            Text(
-                text = "Quick setup. Cute flower. Reasonable cadence.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Ink.copy(alpha = 0.78f),
+            StickerSectionTitle(
+                eyebrow = "Quick plant",
+                title = "Plant new bloom",
+                body = "Same setup. Bigger personality.",
             )
 
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = Cream.copy(alpha = 0.96f),
-                shadowElevation = 4.dp,
-            ) {
+            StickerSurface {
                 Column(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    OutlinedTextField(
+                    StickerTextField(
                         value = name,
                         onValueChange = { name = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Name") },
+                        label = "Name",
                         singleLine = true,
                     )
 
@@ -93,14 +79,16 @@ fun EditBloomScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = Ink,
                         )
-                        FlowRowWrap {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             FlowerType.entries.forEach { type ->
-                                FilterChip(
+                                StickerChip(
+                                    text = type.name.lowercase().replaceFirstChar { it.titlecase() },
                                     selected = flowerType == type,
                                     onClick = { flowerType = type },
-                                    label = {
-                                        Text(type.name.lowercase().replaceFirstChar { it.titlecase() })
-                                    },
+                                    selectedColor = LemonPop,
                                 )
                             }
                         }
@@ -112,26 +100,31 @@ fun EditBloomScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = Ink,
                         )
-                        FlowRowWrap {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             listOf(3, 7, 14, 30).forEach { days ->
-                                FilterChip(
+                                StickerChip(
+                                    text = labelForDays(days),
                                     selected = intervalDays == days,
                                     onClick = { intervalDays = days },
-                                    label = { Text(labelForDays(days)) },
+                                    selectedColor = MintLeaf,
                                 )
                             }
                         }
                     }
 
-                    OutlinedTextField(
+                    StickerTextField(
                         value = notes,
                         onValueChange = { notes = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Notes") },
+                        label = "Notes",
                         minLines = 3,
                     )
 
-                    Button(
+                    StickerButton(
+                        text = "Plant bloom",
                         onClick = {
                             onSave(
                                 name.trim(),
@@ -142,30 +135,12 @@ fun EditBloomScreen(
                         },
                         enabled = name.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = LeafGreen,
-                            contentColor = Cream,
-                        ),
-                        contentPadding = PaddingValues(vertical = 14.dp),
-                    ) {
-                        Text("Plant bloom")
-                    }
+                        containerColor = Tangerine,
+                    )
                 }
             }
         }
     }
-}
-
-@Composable
-private fun FlowRowWrap(
-    content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit,
-) {
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        content = content,
-    )
 }
 
 private fun labelForDays(days: Int): String = when (days) {
