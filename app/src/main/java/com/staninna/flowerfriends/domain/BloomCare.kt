@@ -77,8 +77,9 @@ object BloomCare {
         if (isWaterAlreadyLoggedThisWeek(bloom.lastWaterWeekStartKey, at)) return bloom
 
         val dayKey = localDateKey(at)
-        return reconcile(bloom, at).copy(
-            health = clampHealth(bloom.health + WaterThisWeekPoints),
+        val reconciled = reconcile(bloom, at)
+        return reconciled.copy(
+            health = clampHealth(reconciled.health + WaterThisWeekPoints),
             healthUpdatedAt = dayKey,
             lastChattedAt = dayKey,
             lastWaterWeekStartKey = startOfCalendarWeekKey(at),

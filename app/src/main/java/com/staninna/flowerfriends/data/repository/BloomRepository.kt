@@ -26,6 +26,14 @@ class BloomRepository(
             .sortedBy { it.health }
     }
 
+    suspend fun currentBlooms(): List<Bloom> {
+        val today = LocalDate.now()
+        return bloomDao.getAll()
+            .map { it.toDomain() }
+            .map { BloomCare.reconcile(it, today) }
+            .sortedBy { it.health }
+    }
+
     suspend fun seedIfEmpty() {
         if (bloomDao.count() > 0) return
 
@@ -78,6 +86,7 @@ class BloomRepository(
                 planNote = "",
                 lastChattedAt = null,
                 lastWaterWeekStartKey = null,
+                snoozedUntil = null,
             ).toEntity(),
         )
     }
@@ -153,6 +162,34 @@ class BloomRepository(
         database.withTransaction {
             val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
             bloomDao.update(BloomCare.completeFertilize(current, today).toEntity())
+        }
+    }
+
+    suspend fun snoozeBloom(bloomId: Long, until: String) {
+        database.withTransaction {
+            val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
+            bloomDao.update(
+                current.copy(
+                    snoozedUntil = until,
+                ).toEntity(),
+            )
+        }
+    }
+
+    suspend fun clearSnoozeIfExpired() {
+        val today = LocalDate.now()
+        database.withTransaction {
+            bloomDao.getAll().forEach { entity ->
+                val bloom = entity.toDomain()
+                val snoozedUntil = BloomCare.parseLocalDateKey(bloom.snoozedUntil)
+                if (snoozedUntil != null && !snoozedUntil.isAfter(today)) {
+                    bloomDao.update(
+                        bloom.copy(
+                            snoozedUntil = null,
+                        ).toEntity(),
+                    )
+                }
+            }
         }
     }
 }

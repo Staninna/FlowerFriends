@@ -23,6 +23,7 @@ fun BloomEntity.toDomain(): Bloom = Bloom(
     planNote = planNote,
     lastChattedAt = lastChattedAt,
     lastWaterWeekStartKey = lastWaterWeekStartKey,
+    snoozedUntil = snoozedUntil,
 )
 
 fun Bloom.toEntity(): BloomEntity = BloomEntity(
@@ -43,6 +44,7 @@ fun Bloom.toEntity(): BloomEntity = BloomEntity(
     planNote = planNote,
     lastChattedAt = lastChattedAt,
     lastWaterWeekStartKey = lastWaterWeekStartKey,
+    snoozedUntil = snoozedUntil,
 )
 
 fun Interaction.toEntity(): InteractionEntity = InteractionEntity(

@@ -63,6 +63,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.staninna.flowerfriends.calllog.RecentCallSuggestion
 import com.staninna.flowerfriends.R
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.IntervalParts
@@ -72,7 +73,6 @@ import com.staninna.flowerfriends.domain.model.PreferredContactMethod
 import com.staninna.flowerfriends.ui.FlowerCatalog
 import com.staninna.flowerfriends.ui.flowerImageForHealth
 import com.staninna.flowerfriends.ui.theme.BlossomPalette
-import com.staninna.flowerfriends.ui.theme.BlossomTheme
 import com.staninna.flowerfriends.ui.theme.Bubblegum
 import com.staninna.flowerfriends.ui.theme.Cream
 import com.staninna.flowerfriends.ui.theme.Danger
@@ -98,6 +98,17 @@ import java.time.LocalDate
 @Composable
 fun GardenScreen(
     blooms: List<Bloom>,
+    recentCallSuggestion: RecentCallSuggestion?,
+    remindersEnabled: Boolean,
+    callLogEnabled: Boolean,
+    reminderHour: Int,
+    notificationPermissionNeeded: Boolean,
+    callLogPermissionNeeded: Boolean,
+    onToggleReminders: () -> Unit,
+    onToggleCallLog: () -> Unit,
+    onSetReminderHour: (Int) -> Unit,
+    onConfirmRecentCall: () -> Unit,
+    onDismissRecentCall: () -> Unit,
     onWaterThisWeek: (Long) -> Unit,
     onAddBloom: (String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?) -> Unit,
     onUpdateBloom: (Long, String, String?, FlowerType, Int, String?, String?, String?, String?, PreferredContactMethod?) -> Unit,
@@ -111,6 +122,7 @@ fun GardenScreen(
     var selectedBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editingBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var showSettingsDialog by rememberSaveable { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = maxWidth < 430.dp
@@ -150,6 +162,18 @@ fun GardenScreen(
                     GardenHeader(
                         compact = compact,
                         blooms = blooms,
+                        recentCallSuggestion = recentCallSuggestion,
+                        remindersEnabled = remindersEnabled,
+                        callLogEnabled = callLogEnabled,
+                        reminderHour = reminderHour,
+                        notificationPermissionNeeded = notificationPermissionNeeded,
+                        callLogPermissionNeeded = callLogPermissionNeeded,
+                        onToggleReminders = onToggleReminders,
+                        onToggleCallLog = onToggleCallLog,
+                        onSetReminderHour = onSetReminderHour,
+                        onConfirmRecentCall = onConfirmRecentCall,
+                        onDismissRecentCall = onDismissRecentCall,
+                        onOpenSettings = { showSettingsDialog = true },
                     )
                 }
 
@@ -218,6 +242,21 @@ fun GardenScreen(
                 },
             )
         }
+
+        if (showSettingsDialog) {
+            SettingsDialog(
+                compact = compact,
+                remindersEnabled = remindersEnabled,
+                callLogEnabled = callLogEnabled,
+                reminderHour = reminderHour,
+                notificationPermissionNeeded = notificationPermissionNeeded,
+                callLogPermissionNeeded = callLogPermissionNeeded,
+                onDismiss = { showSettingsDialog = false },
+                onToggleReminders = onToggleReminders,
+                onToggleCallLog = onToggleCallLog,
+                onSetReminderHour = onSetReminderHour,
+            )
+        }
     }
 }
 
@@ -225,6 +264,18 @@ fun GardenScreen(
 private fun GardenHeader(
     compact: Boolean,
     blooms: List<Bloom>,
+    recentCallSuggestion: RecentCallSuggestion?,
+    remindersEnabled: Boolean,
+    callLogEnabled: Boolean,
+    reminderHour: Int,
+    notificationPermissionNeeded: Boolean,
+    callLogPermissionNeeded: Boolean,
+    onToggleReminders: () -> Unit,
+    onToggleCallLog: () -> Unit,
+    onSetReminderHour: (Int) -> Unit,
+    onConfirmRecentCall: () -> Unit,
+    onDismissRecentCall: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val thirstyCount = blooms.count { it.health < 60.0 }
 
@@ -248,19 +299,290 @@ private fun GardenHeader(
                     verticalAlignment = Alignment.Top,
                 ) {
                     StickerSectionTitle(
-                        eyebrow = "Sticker Garden",
+                        eyebrow = "Garden",
                         title = "Bloom crew",
-                        body = "Plant friends like flowers. Water chats. Fertilize hangouts.",
+                        body = "Keep in touch without losing track.",
                         modifier = Modifier.weight(1f),
                     )
-                    StickerBadge(text = "${blooms.size} planted", color = LemonPop)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "${blooms.size} blooms",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = BlossomPalette.mutedText,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        StickerButton(
+                            text = "Settings",
+                            onClick = onOpenSettings,
+                            modifier = Modifier.width(96.dp),
+                            containerColor = Color(0xFFF1E8EC),
+                        )
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StickerBadge(
-                        text = if (thirstyCount == 0) "all happy" else "$thirstyCount need care",
-                        color = if (thirstyCount == 0) MintLeaf else Bubblegum,
+                Text(
+                    text = if (thirstyCount == 0) {
+                        "Everything looks healthy."
+                    } else {
+                        "$thirstyCount bloom${if (thirstyCount == 1) "" else "s"} need attention."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = BlossomPalette.mutedText,
+                )
+
+                TodayStrip(
+                    overdueCount = blooms.count { isOverdue(it) },
+                    plannedSoonCount = blooms.count { isPlannedSoon(it) },
+                    birthdayCount = blooms.count { isBirthdaySoon(it) },
+                )
+
+                if (recentCallSuggestion != null) {
+                    UtilityCard(
+                        title = "Recent call with ${recentCallSuggestion.bloomName}",
+                        body = "Seen in call log ${recentCallSuggestion.relativeLabel}. Count it as a check-in?",
+                        actionLabel = "Count it",
+                        onAction = onConfirmRecentCall,
+                        secondaryLabel = "Dismiss",
+                        onSecondaryAction = onDismissRecentCall,
                     )
-                    StickerBadge(text = "tap card for care", color = WaterBlue)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsDialog(
+    compact: Boolean,
+    remindersEnabled: Boolean,
+    callLogEnabled: Boolean,
+    reminderHour: Int,
+    notificationPermissionNeeded: Boolean,
+    callLogPermissionNeeded: Boolean,
+    onDismiss: () -> Unit,
+    onToggleReminders: () -> Unit,
+    onToggleCallLog: () -> Unit,
+    onSetReminderHour: (Int) -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Ink.copy(alpha = 0.35f))
+                .clickable(onClick = onDismiss),
+            contentAlignment = if (compact) Alignment.BottomCenter else Alignment.Center,
+        ) {
+            StickerSurface(
+                modifier = Modifier
+                    .widthIn(max = if (compact) 380.dp else 440.dp)
+                    .fillMaxWidth()
+                    .clickable(enabled = false, onClick = {})
+                    .navigationBarsPadding()
+                    .padding(horizontal = if (compact) 12.dp else 20.dp, vertical = if (compact) 0.dp else 20.dp),
+                shape = RoundedCornerShape(
+                    topStart = 28.dp,
+                    topEnd = 28.dp,
+                    bottomStart = if (compact) 0.dp else 28.dp,
+                    bottomEnd = if (compact) 0.dp else 28.dp,
+                ),
+                containerColor = Cream,
+                shadowColor = BlossomPalette.shadow.copy(alpha = 0.12f),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StickerSectionTitle(
+                        eyebrow = "Settings",
+                        title = "Device features",
+                        body = "Small controls for reminders and recent calls.",
+                    )
+
+                    SettingRow(
+                        title = "Reminders",
+                        body = when {
+                            !remindersEnabled -> "Daily reminder worker stays quiet."
+                            notificationPermissionNeeded -> "Enabled in app. Waiting on notification permission."
+                            else -> "Daily reminder checks are ready."
+                        },
+                        actionLabel = if (remindersEnabled) "Turn off" else "Turn on",
+                        onAction = onToggleReminders,
+                        enabled = true,
+                    )
+
+                    if (remindersEnabled) {
+                        SettingChoiceRow(
+                            title = "Reminder time",
+                            selectedHour = reminderHour,
+                            onSelectHour = onSetReminderHour,
+                        )
+                    }
+
+                    SettingRow(
+                        title = "Recent calls",
+                        body = when {
+                            !callLogEnabled -> "Call log stays unused."
+                            callLogPermissionNeeded -> "Enabled in app. Waiting on call log permission."
+                            else -> "Recent call suggestions are on."
+                        },
+                        actionLabel = if (callLogEnabled) "Turn off" else "Turn on",
+                        onAction = onToggleCallLog,
+                        enabled = true,
+                    )
+
+                    StickerButton(
+                        text = "Close",
+                        onClick = onDismiss,
+                        containerColor = Color(0xFFF1E8EC),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayStrip(
+    overdueCount: Int,
+    plannedSoonCount: Int,
+    birthdayCount: Int,
+) {
+    val items = buildList {
+        add("$overdueCount overdue")
+        if (plannedSoonCount > 0) add("$plannedSoonCount soon")
+        if (birthdayCount > 0) add("$birthdayCount birthdays")
+    }
+    Text(
+        text = items.joinToString(" • "),
+        style = MaterialTheme.typography.labelLarge,
+        color = BlossomPalette.mutedText,
+    )
+}
+
+@Composable
+private fun SettingRow(
+    title: String,
+    body: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    enabled: Boolean,
+) {
+    StickerSurface(
+        containerColor = Color(0xFFFFFBF5),
+        shadowColor = BlossomPalette.shadow.copy(alpha = 0.05f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Ink,
+            )
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = BlossomPalette.mutedText,
+            )
+            StickerButton(
+                text = actionLabel,
+                onClick = onAction,
+                enabled = enabled,
+                containerColor = if (enabled) Color(0xFFFFE7A3) else Color(0xFFF4EEE6),
+                contentColor = Ink,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingChoiceRow(
+    title: String,
+    selectedHour: Int,
+    onSelectHour: (Int) -> Unit,
+) {
+    StickerSurface(
+        containerColor = Color(0xFFFFFBF5),
+        shadowColor = BlossomPalette.shadow.copy(alpha = 0.05f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Ink,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(9 to "Morning", 14 to "Afternoon", 19 to "Evening").forEach { (hour, label) ->
+                    StickerChip(
+                        text = label,
+                        selected = selectedHour == hour,
+                        onClick = { onSelectHour(hour) },
+                        selectedColor = Color(0xFFFFE7A3),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UtilityCard(
+    title: String,
+    body: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondaryAction: (() -> Unit)? = null,
+) {
+    StickerSurface(
+        containerColor = Color(0xFFFFFBF5),
+        shadowColor = BlossomPalette.shadow.copy(alpha = 0.06f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Ink,
+            )
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = BlossomPalette.mutedText,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StickerButton(
+                    text = actionLabel,
+                    onClick = onAction,
+                    modifier = Modifier.weight(1f),
+                    containerColor = Color(0xFFFFE7A3),
+                )
+                if (secondaryLabel != null && onSecondaryAction != null) {
+                    StickerButton(
+                        text = secondaryLabel,
+                        onClick = onSecondaryAction,
+                        modifier = Modifier.weight(1f),
+                        containerColor = Color(0xFFF1E8EC),
+                    )
                 }
             }
         }
@@ -274,9 +596,9 @@ private fun FlowerTile(
     onOpen: () -> Unit,
 ) {
     val tilt = when ((bloom.id % 3).toInt()) {
-        0 -> -5f
-        1 -> 4f
-        else -> -2f
+        0 -> -2f
+        1 -> 2f
+        else -> 0f
     }
     val healthColor = healthColor(bloom.health)
     val scale by animateFloatAsState(
@@ -291,34 +613,36 @@ private fun FlowerTile(
             .clickable(onClick = onOpen)
             .scale(scale),
         containerColor = Cream,
-        shadowColor = healthColor.copy(alpha = 0.22f),
+        shadowColor = healthColor.copy(alpha = 0.12f),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                StickerBadge(
+                Text(
                     text = relativeHealthLabel(bloom.health),
+                    style = MaterialTheme.typography.labelLarge,
                     color = healthColor,
                 )
-                StickerBadge(
+                Text(
                     text = "${bloom.seeEveryDays}d",
-                    color = LemonPop,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BlossomPalette.mutedText,
                 )
             }
 
             Box(contentAlignment = Alignment.BottomCenter) {
                 Surface(
-                    color = healthColor.copy(alpha = 0.24f),
-                    shape = RoundedCornerShape(28.dp),
+                    color = healthColor.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(24.dp),
                 ) {
                     Spacer(
                         modifier = Modifier
@@ -338,7 +662,7 @@ private fun FlowerTile(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = bloom.nickname?.takeIf { it.isNotBlank() } ?: bloom.name,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = Ink,
                     textAlign = TextAlign.Center,
                 )
@@ -357,8 +681,8 @@ private fun FlowerTile(
             )
 
             Text(
-                text = "See every ${bloom.seeEveryDays} day${if (bloom.seeEveryDays == 1) "" else "s"}",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Every ${bloom.seeEveryDays} day${if (bloom.seeEveryDays == 1) "" else "s"}",
+                style = MaterialTheme.typography.labelMedium,
                 color = BlossomPalette.mutedText,
                 textAlign = TextAlign.Center,
             )
@@ -374,45 +698,71 @@ private fun AddBloomTile(
     StickerSurface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (compact) 214.dp else 236.dp)
+            .height(if (compact) 190.dp else 210.dp)
             .clickable(onClick = onClick),
-        containerColor = Color(0xFFFFF1F8),
-        shadowColor = Bubblegum.copy(alpha = 0.22f),
+        containerColor = Cream,
+        shadowColor = Bubblegum.copy(alpha = 0.08f),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(Color(0xFFFFD7E8), Color(0xFFFFF1F8)),
-                    ),
-                )
-                .padding(16.dp),
+                .padding(horizontal = 12.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = LemonPop,
-                border = BorderStroke(3.dp, Ink),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "+",
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.displayLarge,
+                    text = "new",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Bubblegum,
+                )
+                Text(
+                    text = "tap to add",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = BlossomPalette.mutedText,
+                )
+            }
+
+            Box(contentAlignment = Alignment.Center) {
+                Surface(
+                    color = LemonPop.copy(alpha = 0.2f),
+                    shape = RoundedCornerShape(24.dp),
+                ) {
+                    Spacer(
+                        modifier = Modifier.size(if (compact) 88.dp else 108.dp),
+                    )
+                }
+                Text(
+                    text = "✿",
+                    style = MaterialTheme.typography.headlineLarge,
                     color = Ink,
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Add bloom",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Ink,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "Create a new card.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = BlossomPalette.mutedText,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
             Text(
-                text = "Plant new bloom",
-                style = MaterialTheme.typography.titleLarge,
-                color = Ink,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = "New sticker for garden wall.",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Start tracking someone new",
+                style = MaterialTheme.typography.labelMedium,
                 color = BlossomPalette.mutedText,
                 textAlign = TextAlign.Center,
             )
@@ -436,9 +786,9 @@ private fun HealthBar(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Health meter",
+                text = "Health",
                 style = MaterialTheme.typography.labelMedium,
-                color = Bubblegum,
+                color = BlossomPalette.mutedText,
             )
             Text(
                 text = "${health.toInt()}%",
@@ -449,7 +799,7 @@ private fun HealthBar(
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = CloudColor,
-            border = BorderStroke(3.dp, Ink),
+            border = BorderStroke(2.dp, Ink),
         ) {
             Box(
                 modifier = Modifier
@@ -505,13 +855,13 @@ private fun CareDialog(
                     .navigationBarsPadding()
                     .padding(horizontal = if (compact) 12.dp else 20.dp, vertical = if (compact) 0.dp else 20.dp),
                 shape = RoundedCornerShape(
-                    topStart = 34.dp,
-                    topEnd = 34.dp,
-                    bottomStart = if (compact) 0.dp else 34.dp,
-                    bottomEnd = if (compact) 0.dp else 34.dp,
+                    topStart = 28.dp,
+                    topEnd = 28.dp,
+                    bottomStart = if (compact) 0.dp else 28.dp,
+                    bottomEnd = if (compact) 0.dp else 28.dp,
                 ),
                 containerColor = Cream,
-                shadowColor = Bubblegum.copy(alpha = 0.28f),
+                shadowColor = Bubblegum.copy(alpha = 0.14f),
             ) {
                 Column(
                     modifier = Modifier
@@ -526,7 +876,7 @@ private fun CareDialog(
                         verticalAlignment = Alignment.Top,
                     ) {
                         StickerSectionTitle(
-                            eyebrow = "Bloom card",
+                            eyebrow = "Bloom",
                             title = bloom.nickname?.takeIf { it.isNotBlank() }?.let { "${bloom.name} \"$it\"" } ?: bloom.name,
                             body = bloom.preferredContactMethod?.let { "Best with ${it.label.lowercase()}" },
                             modifier = Modifier.weight(1f),
@@ -534,8 +884,8 @@ private fun CareDialog(
                         StickerButton(
                             text = "Edit",
                             onClick = onEdit,
-                            modifier = Modifier.width(108.dp),
-                            containerColor = LemonPop,
+                            modifier = Modifier.width(92.dp),
+                            containerColor = Color(0xFFFFE7A3),
                         )
                     }
 
@@ -580,13 +930,13 @@ private fun CareDialog(
                             text = "Water",
                             selected = tab == "water",
                             onClick = { tab = "water" },
-                            selectedColor = WaterBlue,
+                            selectedColor = Color(0xFFD7ECFF),
                         )
                         StickerChip(
                             text = "Fertilize",
                             selected = tab == "fertilize",
                             onClick = { tab = "fertilize" },
-                            selectedColor = MintLeaf,
+                            selectedColor = Color(0xFFDDF5D6),
                         )
                     }
 
@@ -597,16 +947,16 @@ private fun CareDialog(
                         )
 
                         StickerSurface(
-                            containerColor = Color(0xFFE8F5FF),
-                            shadowColor = WaterBlue.copy(alpha = 0.18f),
+                            containerColor = Color(0xFFF5FAFF),
+                            shadowColor = WaterBlue.copy(alpha = 0.08f),
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = "Tiny drops count. Consistent chat keeps sticker garden bright.",
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    text = "Small check-ins keep this bloom steady.",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = Ink,
                                 )
                                 Text(
@@ -622,24 +972,24 @@ private fun CareDialog(
                                     },
                                     onClick = onWaterThisWeek,
                                     enabled = !chattedThisWeek,
-                                    containerColor = WaterBlue,
-                                    contentColor = Cream,
+                                    containerColor = Color(0xFFD7ECFF),
+                                    contentColor = Ink,
                                 )
                             }
                         }
                     } else {
                         val hasPlan = bloom.plannedDate != null
                         StickerSurface(
-                            containerColor = Color(0xFFECFFE8),
-                            shadowColor = MintLeaf.copy(alpha = 0.18f),
+                            containerColor = Color(0xFFF7FCF2),
+                            shadowColor = MintLeaf.copy(alpha = 0.08f),
                         ) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Text(
-                                    text = "Big boost comes from real hangout energy.",
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    text = "In-person time gives biggest boost.",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = Ink,
                                 )
                                 Text(
@@ -650,8 +1000,8 @@ private fun CareDialog(
 
                                 if (hasPlan) {
                                     StickerSurface(
-                                        containerColor = Color(0xFFFFF6D8),
-                                        shadowColor = LemonPop.copy(alpha = 0.18f),
+                                        containerColor = Color(0xFFFFFAEE),
+                                        shadowColor = LemonPop.copy(alpha = 0.08f),
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(12.dp),
@@ -674,13 +1024,13 @@ private fun CareDialog(
                                                     text = "We met",
                                                     onClick = onCompleteFertilize,
                                                     modifier = Modifier.weight(1f),
-                                                    containerColor = MintLeaf,
+                                                    containerColor = Color(0xFFDDF5D6),
                                                 )
                                                 StickerButton(
                                                     text = "Clear",
                                                     onClick = onClearPlan,
                                                     modifier = Modifier.weight(1f),
-                                                    containerColor = Bubblegum,
+                                                    containerColor = Color(0xFFF5E0E7),
                                                 )
                                             }
                                         }
@@ -696,14 +1046,14 @@ private fun CareDialog(
                                         modifier = Modifier.fillMaxWidth(),
                                         label = "Plan",
                                         placeholder = {
-                                            Text("Coffee, walk, museum, game night...")
+                                            Text("Coffee, walk, museum...")
                                         },
                                         minLines = 3,
                                     )
                                     StickerButton(
                                         text = "Save plan",
                                         onClick = { onSavePlan(planDate, planNote.trim()) },
-                                        containerColor = MintLeaf,
+                                        containerColor = Color(0xFFDDF5D6),
                                     )
                                 }
                             }
@@ -819,9 +1169,9 @@ private fun AddEditBloomDialog(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     StickerSectionTitle(
-                        eyebrow = "Bloom editor",
+                        eyebrow = "Editor",
                         title = title,
-                        body = "Cartoon cards. Same flow. Better vibes.",
+                        body = "Same flow, less noise.",
                     )
 
                     StickerTextField(
@@ -830,14 +1180,14 @@ private fun AddEditBloomDialog(
                         modifier = Modifier.fillMaxWidth(),
                         label = "Name",
                         singleLine = true,
-                        placeholder = { Text("Who goes on sticker?") },
+                        placeholder = { Text("Name") },
                     )
 
                     StickerChip(
                         text = if (showOptionalDetails) "Hide extra details" else "Add extra details",
                         selected = showOptionalDetails,
                         onClick = { showOptionalDetails = !showOptionalDetails },
-                        selectedColor = Bubblegum,
+                        selectedColor = Color(0xFFF5E0E7),
                     )
 
                     AnimatedVisibility(showOptionalDetails) {
@@ -891,7 +1241,7 @@ private fun AddEditBloomDialog(
                                         onClick = {
                                             preferredContactMethod = if (preferredContactMethod == option) null else option
                                         },
-                                        selectedColor = WaterBlue,
+                                        selectedColor = Color(0xFFD7ECFF),
                                     )
                                 }
                             }
@@ -956,14 +1306,14 @@ private fun AddEditBloomDialog(
                                     intervalParts = preset.parts
                                     showCustomCadence = false
                                 },
-                                selectedColor = LemonPop,
+                                selectedColor = Color(0xFFFFE7A3),
                             )
                         }
                         StickerChip(
                             text = "Custom",
                             selected = showCustomCadence,
                             onClick = { showCustomCadence = !showCustomCadence },
-                            selectedColor = PlumJam,
+                            selectedColor = Color(0xFFE8DFFF),
                         )
                     }
 
@@ -1035,9 +1385,10 @@ private fun AddEditBloomDialog(
                         }
                     }
 
-                    StickerBadge(
+                    Text(
                         text = cadenceSummary(totalDays),
-                        color = MintLeaf,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BlossomPalette.mutedText,
                     )
 
                     HorizontalDivider(color = BlossomPalette.subtleStroke, thickness = 2.dp)
@@ -1058,15 +1409,15 @@ private fun AddEditBloomDialog(
                             )
                         },
                         enabled = name.isNotBlank(),
-                        containerColor = Tangerine,
+                        containerColor = Color(0xFFFFD3A8),
                     )
 
                     if (onDelete != null) {
                         StickerButton(
                             text = "Delete bloom",
                             onClick = onDelete,
-                            containerColor = Danger,
-                            contentColor = Cream,
+                            containerColor = Color(0xFFF7D7D7),
+                            contentColor = Ink,
                         )
                     }
                 }
@@ -1085,13 +1436,13 @@ private fun FlowerPickerCard(
 ) {
     StickerSurface(
         modifier = Modifier.clickable(onClick = onClick),
-        containerColor = if (selected) Color(0xFFFFF5C7) else CloudColor,
-        shadowColor = if (selected) LemonPop.copy(alpha = 0.2f) else BlossomPalette.shadow,
+        containerColor = if (selected) Color(0xFFFFF5D9) else CloudColor,
+        shadowColor = if (selected) LemonPop.copy(alpha = 0.08f) else BlossomPalette.shadow.copy(alpha = 0.08f),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Image(
                 painter = painterResource(imageRes),
@@ -1145,7 +1496,7 @@ private fun StepperField(
     StickerSurface(
         modifier = modifier,
         containerColor = CloudColor,
-        shadowColor = PlumJam.copy(alpha = 0.12f),
+        shadowColor = PlumJam.copy(alpha = 0.06f),
     ) {
         Row(
             modifier = Modifier
@@ -1158,7 +1509,7 @@ private fun StepperField(
                 Text(
                     text = label.uppercase(),
                     style = MaterialTheme.typography.labelMedium,
-                    color = Bubblegum,
+                    color = BlossomPalette.mutedText,
                 )
                 Text(
                     text = value.toString(),
@@ -1184,7 +1535,7 @@ private fun MiniStepperButton(
         text = label,
         onClick = onClick,
         modifier = Modifier.width(54.dp),
-        containerColor = LemonPop,
+        containerColor = Color(0xFFFFE7A3),
     )
 }
 
@@ -1242,6 +1593,25 @@ private fun relativeHealthLabel(health: Double): String = when {
     else -> "thriving"
 }
 
+private fun isOverdue(bloom: Bloom): Boolean {
+    val today = LocalDate.now()
+    return BloomCare.diffCalendarDays(bloom.lastChattedAt, today) >= bloom.seeEveryDays || bloom.health <= 55.0
+}
+
+private fun isPlannedSoon(bloom: Bloom): Boolean {
+    val today = LocalDate.now()
+    val planned = BloomCare.parseLocalDateKey(bloom.plannedDate) ?: return false
+    return !planned.isBefore(today) && !planned.isAfter(today.plusDays(2))
+}
+
+private fun isBirthdaySoon(bloom: Bloom): Boolean {
+    val birthday = BloomCare.parseLocalDateKey(bloom.birthday) ?: return false
+    val today = LocalDate.now()
+    val nextBirthday = birthday.withYear(today.year).let { if (it.isBefore(today)) it.plusYears(1) else it }
+    val days = java.time.temporal.ChronoUnit.DAYS.between(today, nextBirthday)
+    return days in 0..7
+}
+
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun GardenPreview() {
@@ -1266,6 +1636,7 @@ private fun GardenPreview() {
                     planNote = "",
                     lastChattedAt = BloomCare.todayKey(),
                     lastWaterWeekStartKey = BloomCare.todayKey(),
+                    snoozedUntil = null,
                 ),
                 Bloom(
                     id = 2,
@@ -1285,8 +1656,25 @@ private fun GardenPreview() {
                     planNote = "",
                     lastChattedAt = null,
                     lastWaterWeekStartKey = null,
+                    snoozedUntil = null,
                 ),
             ),
+            recentCallSuggestion = RecentCallSuggestion(
+                key = "1:123",
+                bloomId = 1,
+                bloomName = "May",
+                relativeLabel = "today",
+            ),
+            remindersEnabled = true,
+            callLogEnabled = true,
+            reminderHour = 9,
+            notificationPermissionNeeded = true,
+            callLogPermissionNeeded = false,
+            onToggleReminders = {},
+            onToggleCallLog = {},
+            onSetReminderHour = {},
+            onConfirmRecentCall = {},
+            onDismissRecentCall = {},
             onWaterThisWeek = {},
             onAddBloom = { _, _, _, _, _, _, _, _, _ -> },
             onUpdateBloom = { _, _, _, _, _, _, _, _, _, _ -> },

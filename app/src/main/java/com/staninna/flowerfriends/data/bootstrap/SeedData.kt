@@ -22,6 +22,7 @@ fun buildSeedBlooms(today: String): List<Bloom> = listOf(
         planNote = "",
         lastChattedAt = today,
         lastWaterWeekStartKey = today,
+        snoozedUntil = null,
     ),
     Bloom(
         id = 0,
@@ -41,6 +42,7 @@ fun buildSeedBlooms(today: String): List<Bloom> = listOf(
         planNote = "",
         lastChattedAt = null,
         lastWaterWeekStartKey = null,
+        snoozedUntil = null,
     ),
     Bloom(
         id = 0,
@@ -60,6 +62,7 @@ fun buildSeedBlooms(today: String): List<Bloom> = listOf(
         planNote = "",
         lastChattedAt = null,
         lastWaterWeekStartKey = null,
+        snoozedUntil = null,
     ),
     Bloom(
         id = 0,
@@ -79,5 +82,6 @@ fun buildSeedBlooms(today: String): List<Bloom> = listOf(
         planNote = "",
         lastChattedAt = null,
         lastWaterWeekStartKey = null,
+        snoozedUntil = null,
     ),
 )

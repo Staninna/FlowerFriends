@@ -18,4 +18,5 @@ data class Bloom(
     val planNote: String,
     val lastChattedAt: String?,
     val lastWaterWeekStartKey: String?,
+    val snoozedUntil: String?,
 )

@@ -1,27 +1,107 @@
 package com.staninna.flowerfriends.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.staninna.flowerfriends.FlowerFriendsApplication
-import com.staninna.flowerfriends.data.repository.BloomRepository
 import com.staninna.flowerfriends.ui.garden.GardenScreen
 import com.staninna.flowerfriends.ui.garden.GardenViewModel
+import kotlinx.coroutines.launch
 
 @Composable
 fun FlowerFriendsApp() {
     val context = LocalContext.current
     val app = context.applicationContext as FlowerFriendsApplication
+    val scope = rememberCoroutineScope()
     val gardenViewModel: GardenViewModel = viewModel(
         factory = GardenViewModel.factory(
-            repository = BloomRepository(app.database),
+            repository = app.repository,
+            callLogRepository = app.callLogRepository,
         ),
     )
     val blooms by gardenViewModel.blooms.collectAsState()
+    val recentCallSuggestion by gardenViewModel.recentCallSuggestion.collectAsState()
+    val remindersEnabled by app.preferences.observeRemindersEnabled().collectAsState(initial = false)
+    val callLogEnabled by app.preferences.observeCallLogEnabled().collectAsState(initial = false)
+    val reminderHour by app.preferences.observeReminderHour().collectAsState(initial = 9)
+
+    val notificationPermissionNeeded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) != PackageManager.PERMISSION_GRANTED
+
+    val callLogPermissionNeeded = ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.READ_CALL_LOG,
+    ) != PackageManager.PERMISSION_GRANTED
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { }
+    val callLogPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            gardenViewModel.refreshRecentCallSuggestion()
+        }
+    }
+
+    LaunchedEffect(blooms, callLogEnabled, callLogPermissionNeeded) {
+        if (!callLogEnabled || callLogPermissionNeeded) {
+            gardenViewModel.clearRecentCallSuggestion()
+        } else {
+            gardenViewModel.refreshRecentCallSuggestion()
+        }
+    }
+
     GardenScreen(
         blooms = blooms,
+        recentCallSuggestion = recentCallSuggestion,
+        remindersEnabled = remindersEnabled,
+        callLogEnabled = callLogEnabled,
+        reminderHour = reminderHour,
+        notificationPermissionNeeded = notificationPermissionNeeded,
+        callLogPermissionNeeded = callLogPermissionNeeded,
+        onToggleReminders = {
+            scope.launch {
+                val next = !remindersEnabled
+                app.preferences.setRemindersEnabled(next)
+                app.reminderScheduler.scheduleDailyReminders()
+                if (next && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && notificationPermissionNeeded) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        },
+        onToggleCallLog = {
+            scope.launch {
+                val next = !callLogEnabled
+                app.preferences.setCallLogEnabled(next)
+                if (next && callLogPermissionNeeded) {
+                    callLogPermissionLauncher.launch(Manifest.permission.READ_CALL_LOG)
+                } else if (!next) {
+                    gardenViewModel.clearRecentCallSuggestion()
+                }
+            }
+        },
+        onSetReminderHour = { hour ->
+            scope.launch {
+                app.preferences.setReminderHour(hour)
+                app.reminderScheduler.scheduleDailyReminders()
+            }
+        },
+        onConfirmRecentCall = gardenViewModel::confirmRecentCallSuggestion,
+        onDismissRecentCall = gardenViewModel::dismissRecentCallSuggestion,
         onWaterThisWeek = gardenViewModel::waterThisWeek,
         onAddBloom = gardenViewModel::addBloom,
         onUpdateBloom = gardenViewModel::updateBloom,

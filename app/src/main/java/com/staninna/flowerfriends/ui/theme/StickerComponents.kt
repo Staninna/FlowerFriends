@@ -10,11 +10,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -40,22 +40,16 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun StickerSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     containerColor: Color = Cream,
     borderColor: Color = BlossomPalette.outline,
     shadowColor: Color = BlossomPalette.shadow,
-    shadowOffsetY: androidx.compose.ui.unit.Dp = 6.dp,
+    shadowOffsetY: androidx.compose.ui.unit.Dp = 3.dp,
     content: @Composable () -> Unit,
 ) {
     val tokens = BlossomTheme.tokens
     Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .offset(y = shadowOffsetY)
-                .background(color = shadowColor, shape = shape),
-        )
+        StickerShadow(shape = shape, shadowColor = shadowColor, shadowOffsetY = shadowOffsetY)
         Surface(
             shape = shape,
             color = containerColor,
@@ -64,6 +58,20 @@ fun StickerSurface(
             content()
         }
     }
+}
+
+@Composable
+private fun BoxScope.StickerShadow(
+    shape: Shape,
+    shadowColor: Color,
+    shadowOffsetY: androidx.compose.ui.unit.Dp,
+) {
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .offset(y = shadowOffsetY)
+            .background(color = shadowColor, shape = shape),
+    )
 }
 
 @Composable
@@ -80,7 +88,7 @@ fun StickerButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed = interactionSource.collectIsPressedAsState().value
     val scale = animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
+        targetValue = if (pressed) 0.985f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = 0.55f),
         label = "stickerButtonScale",
     )
@@ -99,10 +107,10 @@ fun StickerButton(
             interactionSource = interactionSource,
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 54.dp)
-                .offset(y = if (pressed) 2.dp else 0.dp),
+                .defaultMinSize(minHeight = 50.dp)
+                .offset(y = if (pressed) 1.dp else 0.dp),
             shape = RoundedCornerShape(tokens.radii.field),
-            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
                 contentColor = contentColor,
@@ -121,7 +129,7 @@ fun StickerChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    selectedColor: Color = LemonPop,
+    selectedColor: Color = Color(0xFFFFE7A3),
     unselectedColor: Color = Cloud,
 ) {
     val tokens = BlossomTheme.tokens
@@ -169,9 +177,9 @@ fun StickerTextField(
         shape = RoundedCornerShape(tokens.radii.field),
         textStyle = MaterialTheme.typography.bodyLarge,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Cloud,
-            unfocusedContainerColor = Cloud,
-            disabledContainerColor = Cloud,
+            focusedContainerColor = Cream,
+            unfocusedContainerColor = Cream,
+            disabledContainerColor = Cream,
             focusedBorderColor = BlossomPalette.outline,
             unfocusedBorderColor = BlossomPalette.outline,
             focusedLabelColor = Ink,
@@ -205,7 +213,7 @@ fun StickerSectionTitle(
         Text(
             text = eyebrow.uppercase(),
             style = MaterialTheme.typography.labelMedium,
-            color = Bubblegum,
+            color = BlossomPalette.mutedText,
         )
         Text(
             text = title,
@@ -237,7 +245,7 @@ fun StickerBadge(
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
             style = MaterialTheme.typography.labelLarge,
             color = Ink,
         )

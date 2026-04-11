@@ -3,6 +3,8 @@ package com.staninna.flowerfriends.ui.garden
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.staninna.flowerfriends.calllog.CallLogRepository
+import com.staninna.flowerfriends.calllog.RecentCallSuggestion
 import com.staninna.flowerfriends.data.repository.BloomRepository
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.FlowerType
@@ -18,9 +20,12 @@ import kotlinx.coroutines.launch
 
 class GardenViewModel(
     private val repository: BloomRepository,
+    private val callLogRepository: CallLogRepository,
 ) : ViewModel() {
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+    private val _recentCallSuggestion = MutableStateFlow<RecentCallSuggestion?>(null)
+    val recentCallSuggestion: StateFlow<RecentCallSuggestion?> = _recentCallSuggestion.asStateFlow()
 
     val blooms: StateFlow<List<Bloom>> = repository.observeBlooms()
         .catch { throwable ->
@@ -44,6 +49,7 @@ class GardenViewModel(
         viewModelScope.launch {
             repository.waterThisWeek(bloomId)
             repository.refreshHealth()
+            refreshRecentCallSuggestion()
         }
     }
 
@@ -138,12 +144,43 @@ class GardenViewModel(
         }
     }
 
+    fun refreshRecentCallSuggestion() {
+        viewModelScope.launch {
+            _recentCallSuggestion.value = callLogRepository.findRecentSuggestion(repository.currentBlooms())
+        }
+    }
+
+    fun clearRecentCallSuggestion() {
+        _recentCallSuggestion.value = null
+    }
+
+    fun dismissRecentCallSuggestion() {
+        val suggestion = _recentCallSuggestion.value ?: return
+        viewModelScope.launch {
+            callLogRepository.dismissSuggestion(suggestion.key)
+            _recentCallSuggestion.value = null
+        }
+    }
+
+    fun confirmRecentCallSuggestion() {
+        val suggestion = _recentCallSuggestion.value ?: return
+        viewModelScope.launch {
+            callLogRepository.clearDismissedSuggestion()
+            repository.waterThisWeek(suggestion.bloomId)
+            repository.refreshHealth()
+            _recentCallSuggestion.value = callLogRepository.findRecentSuggestion(repository.currentBlooms())
+        }
+    }
+
     companion object {
-        fun factory(repository: BloomRepository): ViewModelProvider.Factory =
+        fun factory(
+            repository: BloomRepository,
+            callLogRepository: CallLogRepository,
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return GardenViewModel(repository) as T
+                    return GardenViewModel(repository, callLogRepository) as T
                 }
             }
     }

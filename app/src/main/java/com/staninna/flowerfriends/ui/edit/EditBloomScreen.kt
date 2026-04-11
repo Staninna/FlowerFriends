@@ -20,18 +20,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.staninna.flowerfriends.domain.model.FlowerType
 import com.staninna.flowerfriends.ui.theme.BlossomPalette
 import com.staninna.flowerfriends.ui.theme.Ink
-import com.staninna.flowerfriends.ui.theme.LemonPop
-import com.staninna.flowerfriends.ui.theme.MintLeaf
 import com.staninna.flowerfriends.ui.theme.StickerButton
 import com.staninna.flowerfriends.ui.theme.StickerChip
 import com.staninna.flowerfriends.ui.theme.StickerSectionTitle
 import com.staninna.flowerfriends.ui.theme.StickerSurface
 import com.staninna.flowerfriends.ui.theme.StickerTextField
-import com.staninna.flowerfriends.ui.theme.Tangerine
 
 @Composable
 fun EditBloomScreen(
@@ -55,9 +53,9 @@ fun EditBloomScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             StickerSectionTitle(
-                eyebrow = "Quick plant",
+                eyebrow = "Editor",
                 title = "Plant new bloom",
-                body = "Same setup. Bigger personality.",
+                body = "Simple setup, playful finish.",
             )
 
             StickerSurface {
@@ -88,7 +86,7 @@ fun EditBloomScreen(
                                     text = type.name.lowercase().replaceFirstChar { it.titlecase() },
                                     selected = flowerType == type,
                                     onClick = { flowerType = type },
-                                    selectedColor = LemonPop,
+                                    selectedColor = Color(0xFFFFE7A3),
                                 )
                             }
                         }
@@ -109,7 +107,7 @@ fun EditBloomScreen(
                                     text = labelForDays(days),
                                     selected = intervalDays == days,
                                     onClick = { intervalDays = days },
-                                    selectedColor = MintLeaf,
+                                    selectedColor = Color(0xFFDDF5D6),
                                 )
                             }
                         }
@@ -135,7 +133,7 @@ fun EditBloomScreen(
                         },
                         enabled = name.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
-                        containerColor = Tangerine,
+                        containerColor = Color(0xFFFFD3A8),
                     )
                 }
             }

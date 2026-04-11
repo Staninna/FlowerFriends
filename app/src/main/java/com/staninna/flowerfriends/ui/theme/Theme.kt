@@ -51,17 +51,17 @@ data class BlossomSpacing(
 
 @Immutable
 data class BlossomRadii(
-    val chip: Dp = 18.dp,
-    val field: Dp = 22.dp,
-    val card: Dp = 28.dp,
-    val dialog: Dp = 34.dp,
+    val chip: Dp = 16.dp,
+    val field: Dp = 20.dp,
+    val card: Dp = 24.dp,
+    val dialog: Dp = 28.dp,
     val bubble: Dp = 999.dp,
 )
 
 @Immutable
 data class BlossomBorders(
-    val thin: Dp = 2.dp,
-    val thick: Dp = 3.dp,
+    val thin: Dp = 1.5.dp,
+    val thick: Dp = 2.dp,
 )
 
 @Immutable
@@ -73,7 +73,7 @@ data class BlossomElevation(
 
 @Immutable
 data class BlossomMotion(
-    val stickerOffset: Dp = 6.dp,
+    val stickerOffset: Dp = 3.dp,
 )
 
 @Immutable
