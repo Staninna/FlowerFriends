@@ -74,7 +74,6 @@ internal fun AddEditBloomDialog(
     onDelete: (() -> Unit)?,
 ) {
     val context = LocalContext.current
-    val activity = context.findActivity()
     var name by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.name ?: "") }
     var flowerType by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.flowerType ?: FlowerType.BLUE) }
     var contactLookupKey by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.contactLookupKey) }
@@ -91,18 +90,10 @@ internal fun AddEditBloomDialog(
             initialBloom?.seeEveryDays?.let { it !in presetCadences.map(PresetCadence::days) } ?: false,
         )
     }
-    val contactsGranted = hasReadContactsPermission(context)
-    val shouldSendToSettings = contactLookupKey != null &&
-        !contactsGranted &&
-        contactsRequestCount > 0 &&
-        activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) == false
-    val linkedContact = remember(initialBloom?.id, contactLookupKey, contactsGranted) {
-        if (!contactsGranted) {
-            null
-        } else {
-            contactLookupKey?.let { lookupKey -> loadLinkedContactSummary(context, lookupKey) }
-        }
-    }
+    val linkedContactState = rememberLinkedContactAccessState(
+        lookupKey = contactLookupKey,
+        contactsRequestCount = contactsRequestCount,
+    )
     val totalDays = remember(intervalParts) { BloomCare.intervalTotalDays(intervalParts).coerceAtLeast(1) }
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -177,17 +168,22 @@ internal fun AddEditBloomDialog(
                             containerColor = Color(0xFFD7ECFF),
                         )
                         if (contactLookupKey != null) {
-                            AnimatedContent(Pair(contactsGranted, linkedContact != null)) { (granted, resolved) ->
+                            AnimatedContent(
+                                Pair(
+                                    linkedContactState.contactsGranted,
+                                    linkedContactState.linkedContact != null,
+                                ),
+                            ) { (granted, resolved) ->
                                 if (granted && resolved) {
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
-                                            text = linkedContact?.displayName?.let { "Linked to $it" } ?: "Contact linked",
+                                            text = linkedContactState.linkedContact?.displayName?.let { "Linked to $it" } ?: "Contact linked",
                                             style = MaterialTheme.typography.bodyMedium,
                                             color = BlossomPalette.mutedText,
                                         )
-                                        if (!linkedContact?.phoneNumber.isNullOrBlank()) {
+                                        if (!linkedContactState.linkedContact?.phoneNumber.isNullOrBlank()) {
                                             Text(
-                                                text = linkedContact?.phoneNumber.orEmpty(),
+                                                text = linkedContactState.linkedContact?.phoneNumber.orEmpty(),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = BlossomPalette.mutedText,
                                             )
@@ -202,7 +198,7 @@ internal fun AddEditBloomDialog(
                                 } else {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(
-                                            text = if (shouldSendToSettings) {
+                                            text = if (linkedContactState.shouldSendToSettings) {
                                                 "Contact linked. Android blocked contacts access. Open settings to allow details."
                                             } else {
                                                 "Contact linked. Allow contacts access to show who it is."
@@ -211,9 +207,9 @@ internal fun AddEditBloomDialog(
                                             color = BlossomPalette.mutedText,
                                         )
                                         StickerButton(
-                                            text = if (shouldSendToSettings) "Open settings" else "Allow contacts",
+                                            text = if (linkedContactState.shouldSendToSettings) "Open settings" else "Allow contacts",
                                             onClick = {
-                                                if (shouldSendToSettings) {
+                                                if (linkedContactState.shouldSendToSettings) {
                                                     openAppSettings(context)
                                                 } else {
                                                     contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)

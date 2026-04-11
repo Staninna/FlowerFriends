@@ -60,7 +60,6 @@ class GardenViewModel(
     init {
         viewModelScope.launch {
             repository.seedIfEmpty()
-            repository.refreshHealth()
         }
     }
 
@@ -82,7 +81,6 @@ class GardenViewModel(
     ) {
         viewModelScope.launch {
             repository.logInteraction(bloomId, type, note)
-            repository.refreshHealth()
             refreshRecentCallSuggestion()
         }
     }
@@ -90,7 +88,6 @@ class GardenViewModel(
     fun addBloom(draft: BloomDraft) {
         viewModelScope.launch {
             val bloomId = repository.addBloom(draft)
-            repository.refreshHealth()
             maybeShowRecentCallSuggestionForBloom(bloomId, draft.contactLookupKey)
         }
     }
@@ -101,7 +98,6 @@ class GardenViewModel(
     ) {
         viewModelScope.launch {
             repository.updateBloom(bloomId, draft)
-            repository.refreshHealth()
             maybeShowRecentCallSuggestionForBloom(bloomId, draft.contactLookupKey)
         }
     }
@@ -139,7 +135,6 @@ class GardenViewModel(
     ) {
         viewModelScope.launch {
             repository.logInteraction(bloomId, InteractionType.HUNG_OUT, note)
-            repository.refreshHealth()
         }
     }
 
@@ -148,11 +143,6 @@ class GardenViewModel(
     }
 
     fun todayKey(): String = BloomCare.todayKey()
-    fun refreshHealth() {
-        viewModelScope.launch {
-            repository.refreshHealth()
-        }
-    }
 
     fun refreshRecentCallSuggestion() {
         viewModelScope.launch {
@@ -188,7 +178,6 @@ class GardenViewModel(
         viewModelScope.launch {
             callLogRepository.clearDismissedSuggestion()
             repository.logInteraction(suggestion.bloomId, InteractionType.CALLED)
-            repository.refreshHealth()
             _recentCallSuggestion.value = callLogRepository.findRecentSuggestion(repository.currentBlooms())
         }
     }

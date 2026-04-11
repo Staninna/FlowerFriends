@@ -67,6 +67,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.staninna.flowerfriends.calllog.RecentCallSuggestion
 import com.staninna.flowerfriends.R
+import com.staninna.flowerfriends.domain.BloomAttention
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
 import com.staninna.flowerfriends.domain.model.BloomDraft
@@ -134,10 +135,11 @@ fun GardenScreen(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = maxWidth < 430.dp
+        val today = remember(todayKey) { BloomCare.parseLocalDateKey(todayKey) ?: LocalDate.now() }
         val selectedBloom = blooms.firstOrNull { it.id == selectedBloomId }
         val editingBloom = blooms.firstOrNull { it.id == editingBloomId }
-        val inboxBlooms = remember(blooms, todayKey) {
-            blooms.filter { shouldShowInInbox(it, todayKey) }.take(4)
+        val inboxBlooms = remember(blooms, today) {
+            blooms.filter { BloomAttention.shouldShowInInbox(it, today) }.take(4)
         }
 
         Box(
@@ -201,13 +203,13 @@ fun GardenScreen(
                             onLogTexted = { bloom -> onLogCheckIn(bloom.id, "") },
                             onLogCalled = { bloom -> onLogInteraction(bloom.id, InteractionType.CALLED, "") },
                             onQuickPlan = { bloom ->
-                                val tomorrow = BloomCare.localDateKey(LocalDate.now().plusDays(1))
+                                val tomorrow = BloomCare.localDateKey(today.plusDays(1))
                                 onSavePlan(bloom.id, tomorrow, bloom.planNote)
                             },
                             onSnooze = { bloom ->
                                 onSnoozeBloom(
                                     bloom.id,
-                                    BloomCare.localDateKey(LocalDate.now().plusDays(3)),
+                                    BloomCare.localDateKey(today.plusDays(3)),
                                 )
                             },
                         )
@@ -443,7 +445,8 @@ private fun GardenHeader(
     onDismissRecentCall: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val needsCareCount = blooms.count { BloomCare.careBand(it.health) == BloomCare.CareBand.NEEDS_CARE }
+    val today = LocalDate.now()
+    val needsCareCount = blooms.count(BloomAttention::isOverdue)
 
     Column(
         modifier = Modifier.padding(bottom = if (compact) 4.dp else 8.dp),
@@ -496,8 +499,8 @@ private fun GardenHeader(
                 )
 
                 TodayStrip(
-                    overdueCount = blooms.count { isOverdue(it) },
-                    plannedSoonCount = blooms.count { isPlannedSoon(it) },
+                    overdueCount = blooms.count(BloomAttention::isOverdue),
+                    plannedSoonCount = blooms.count { BloomAttention.isPlannedSoon(it, today) },
                 )
 
                 if (recentCallSuggestion != null) {
@@ -1017,25 +1020,6 @@ private fun relativeHealthLabel(health: Double): String = when (BloomCare.careBa
     BloomCare.CareBand.THRIVING -> "thriving"
 }
 
-private fun isOverdue(bloom: Bloom): Boolean {
-    return BloomCare.careBand(bloom.health) == BloomCare.CareBand.NEEDS_CARE
-}
-
-private fun isPlannedSoon(bloom: Bloom): Boolean {
-    val today = LocalDate.now()
-    val planned = BloomCare.parseLocalDateKey(bloom.plannedDate) ?: return false
-    return !planned.isBefore(today) && !planned.isAfter(today.plusDays(2))
-}
-
-private fun shouldShowInInbox(
-    bloom: Bloom,
-    todayKey: String,
-): Boolean {
-    val today = BloomCare.parseLocalDateKey(todayKey) ?: LocalDate.now()
-    val planned = BloomCare.parseLocalDateKey(bloom.plannedDate)
-    return isOverdue(bloom) || (planned != null && !planned.isAfter(today.plusDays(1)))
-}
-
 private fun inboxReasonLabel(
     bloom: Bloom,
     todayKey: String,
@@ -1045,7 +1029,7 @@ private fun inboxReasonLabel(
     return when {
         planned != null && !planned.isAfter(today) -> "Plan is due ${relativeDateShort(planned, today)}."
         planned != null && planned == today.plusDays(1) -> "Plan is tomorrow."
-        isOverdue(bloom) -> {
+        BloomAttention.isOverdue(bloom) -> {
             val lastTouch = bloom.lastChattedAt ?: bloom.lastInPersonAt
             val days = lastTouch?.let { BloomCare.diffCalendarDays(it, today) }
             if (days == null || days <= 0) {

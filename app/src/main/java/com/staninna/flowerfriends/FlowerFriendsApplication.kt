@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.staninna.flowerfriends.calllog.CallLogRepository
+import com.staninna.flowerfriends.core.SystemTimeProvider
+import com.staninna.flowerfriends.core.TimeProvider
 import com.staninna.flowerfriends.data.local.AppDatabase
 import com.staninna.flowerfriends.data.preferences.DataStoreAppPreferences
 import com.staninna.flowerfriends.data.repository.BloomRepository
@@ -12,6 +14,8 @@ import com.staninna.flowerfriends.notifications.ReminderScheduler
 import com.staninna.flowerfriends.notifications.WorkManagerReminderScheduler
 
 class FlowerFriendsApplication : Application() {
+    val timeProvider: TimeProvider = SystemTimeProvider
+
     val database: AppDatabase by lazy {
         Room.databaseBuilder(
             applicationContext,
@@ -22,9 +26,9 @@ class FlowerFriendsApplication : Application() {
 
     val preferences by lazy { DataStoreAppPreferences(applicationContext) }
 
-    val repository by lazy { BloomRepository(database) }
+    val repository by lazy { BloomRepository(database, timeProvider) }
 
-    val callLogRepository by lazy { CallLogRepository(applicationContext, preferences) }
+    val callLogRepository by lazy { CallLogRepository(applicationContext, preferences, timeProvider) }
 
     val reminderScheduler: ReminderScheduler by lazy { WorkManagerReminderScheduler(applicationContext) }
 

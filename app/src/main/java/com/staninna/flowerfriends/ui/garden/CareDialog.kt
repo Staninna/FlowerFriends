@@ -77,7 +77,6 @@ internal fun CareDialog(
     onCompleteHangout: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val activity = context.findActivity()
     var tab by rememberSaveable(bloom.id) { mutableStateOf("water") }
     var planDate by rememberSaveable(bloom.id, bloom.plannedDate) { mutableStateOf(bloom.plannedDate ?: todayKey) }
     var planNote by rememberSaveable(bloom.id, bloom.planNote) { mutableStateOf(bloom.planNote) }
@@ -85,18 +84,10 @@ internal fun CareDialog(
     var interactionNote by rememberSaveable(bloom.id) { mutableStateOf("") }
     var hangoutNote by rememberSaveable(bloom.id) { mutableStateOf("") }
     var contactsRequestCount by rememberSaveable(bloom.id) { mutableIntStateOf(0) }
-    val contactsGranted = hasReadContactsPermission(context)
-    val shouldSendToSettings = bloom.contactLookupKey != null &&
-        !contactsGranted &&
-        contactsRequestCount > 0 &&
-        activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) == false
-    val linkedContact = remember(bloom.id, bloom.contactLookupKey, contactsGranted) {
-        if (!contactsGranted) {
-            null
-        } else {
-            bloom.contactLookupKey?.let { lookupKey -> loadLinkedContactSummary(context, lookupKey) }
-        }
-    }
+    val linkedContactState = rememberLinkedContactAccessState(
+        lookupKey = bloom.contactLookupKey,
+        contactsRequestCount = contactsRequestCount,
+    )
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -190,9 +181,9 @@ internal fun CareDialog(
                     }
 
                     if (!bloom.contactLookupKey.isNullOrBlank()) {
-                        if (contactsGranted && linkedContact != null) {
+                        if (linkedContactState.contactsGranted && linkedContactState.linkedContact != null) {
                             Text(
-                                text = "Linked contact: ${linkedContact.displayName ?: "Saved contact"}",
+                                text = "Linked contact: ${linkedContactState.linkedContact.displayName ?: "Saved contact"}",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = BlossomPalette.mutedText,
                             )
@@ -207,12 +198,12 @@ internal fun CareDialog(
                                             context,
                                             Intent(
                                                 Intent.ACTION_SENDTO,
-                                                Uri.parse("smsto:${Uri.encode(linkedContact.phoneNumber.orEmpty())}"),
+                                                Uri.parse("smsto:${Uri.encode(linkedContactState.linkedContact.phoneNumber.orEmpty())}"),
                                             ),
                                         )
                                     },
                                     modifier = Modifier.width(104.dp),
-                                    enabled = !linkedContact.phoneNumber.isNullOrBlank(),
+                                    enabled = !linkedContactState.linkedContact.phoneNumber.isNullOrBlank(),
                                     containerColor = Color(0xFFD7ECFF),
                                 )
                                 StickerButton(
@@ -222,27 +213,27 @@ internal fun CareDialog(
                                             context,
                                             Intent(
                                                 Intent.ACTION_DIAL,
-                                                Uri.parse("tel:${Uri.encode(linkedContact.phoneNumber.orEmpty())}"),
+                                                Uri.parse("tel:${Uri.encode(linkedContactState.linkedContact.phoneNumber.orEmpty())}"),
                                             ),
                                         )
                                     },
                                     modifier = Modifier.width(104.dp),
-                                    enabled = !linkedContact.phoneNumber.isNullOrBlank(),
+                                    enabled = !linkedContactState.linkedContact.phoneNumber.isNullOrBlank(),
                                     containerColor = Color(0xFFE8DFFF),
                                 )
                                 StickerButton(
                                     text = "Open",
                                     onClick = {
-                                        linkedContact.contactUri?.let { uri ->
+                                        linkedContactState.linkedContact.contactUri?.let { uri ->
                                             openExternal(context, Intent(Intent.ACTION_VIEW, uri))
                                         }
                                     },
                                     modifier = Modifier.width(104.dp),
-                                    enabled = linkedContact.contactUri != null,
+                                    enabled = linkedContactState.linkedContact.contactUri != null,
                                     containerColor = Color(0xFFDDF5D6),
                                 )
                             }
-                        } else if (contactsGranted) {
+                        } else if (linkedContactState.contactsGranted) {
                             Text(
                                 text = "Contact linked, but details unavailable. Contact may have changed or been removed.",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -250,7 +241,7 @@ internal fun CareDialog(
                             )
                         } else {
                             Text(
-                                text = if (shouldSendToSettings) {
+                                text = if (linkedContactState.shouldSendToSettings) {
                                     "Contact linked. Android blocked contacts access. Open settings to restore linked-contact actions."
                                 } else {
                                     "Contact linked. Allow contacts access to show contact actions."
@@ -259,9 +250,9 @@ internal fun CareDialog(
                                 color = BlossomPalette.mutedText,
                             )
                             StickerButton(
-                                text = if (shouldSendToSettings) "Open settings" else "Allow contacts",
+                                text = if (linkedContactState.shouldSendToSettings) "Open settings" else "Allow contacts",
                                 onClick = {
-                                    if (shouldSendToSettings) {
+                                    if (linkedContactState.shouldSendToSettings) {
                                         openAppSettings(context)
                                     } else {
                                         contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)

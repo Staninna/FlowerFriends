@@ -6,12 +6,12 @@ import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import android.provider.CallLog
 import androidx.core.content.ContextCompat
+import com.staninna.flowerfriends.core.TimeProvider
 import com.staninna.flowerfriends.data.preferences.AppPreferences
 import com.staninna.flowerfriends.domain.model.Bloom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -25,10 +25,11 @@ data class RecentCallSuggestion(
 class CallLogRepository(
     private val context: Context,
     private val preferences: AppPreferences,
+    private val timeProvider: TimeProvider,
 ) {
     suspend fun findRecentSuggestion(blooms: List<Bloom>): RecentCallSuggestion? = withContext(Dispatchers.IO) {
         if (!hasPermission()) return@withContext null
-        val now = Instant.now()
+        val now = timeProvider.nowInstant()
         val lastScanAt = preferences.lastCallLogScanAt()
         val scanStartMillis = lastScanStart(now, lastScanAt)
         val scanEndMillis = now.toEpochMilli()
@@ -55,7 +56,7 @@ class CallLogRepository(
     suspend fun findRecentSuggestionForBloom(bloom: Bloom): RecentCallSuggestion? = withContext(Dispatchers.IO) {
         if (!preferences.callLogEnabled() || !hasPermission()) return@withContext null
         if (bloom.contactLookupKey.isNullOrBlank()) return@withContext null
-        val now = Instant.now()
+        val now = timeProvider.nowInstant()
         findRecentSuggestionInWindow(
             blooms = listOf(bloom),
             scanStartMillis = now.minus(30, ChronoUnit.DAYS).toEpochMilli(),
@@ -106,7 +107,7 @@ class CallLogRepository(
 
                 val normalized = normalizePhone(cursor.getString(numberIndex)).takeLast(8)
                 val bloom = byNormalizedNumber[normalized] ?: continue
-                if (bloom.lastChattedAt == LocalDate.now().toString()) continue
+                if (bloom.lastChattedAt == timeProvider.today().toString()) continue
 
                 val timestamp = cursor.getLong(dateIndex)
                 if (timestamp > scanEndMillis) continue
@@ -180,7 +181,7 @@ class CallLogRepository(
     private fun relativeTimeLabel(timestamp: Long): String {
         val zoneId = ZoneId.systemDefault()
         val callDate = Instant.ofEpochMilli(timestamp).atZone(zoneId).toLocalDate()
-        val today = LocalDate.now(zoneId)
+        val today = timeProvider.today()
         val days = ChronoUnit.DAYS.between(callDate, today)
         return when {
             days <= 0 -> "today"

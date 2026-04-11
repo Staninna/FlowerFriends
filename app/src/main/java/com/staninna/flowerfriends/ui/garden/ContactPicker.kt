@@ -9,6 +9,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.provider.ContactsContract
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 
 data class PickedContact(
@@ -22,6 +25,39 @@ data class LinkedContactSummary(
     val phoneNumber: String?,
     val contactUri: Uri?,
 )
+
+data class LinkedContactAccessState(
+    val contactsGranted: Boolean,
+    val shouldSendToSettings: Boolean,
+    val linkedContact: LinkedContactSummary?,
+)
+
+@Composable
+fun rememberLinkedContactAccessState(
+    lookupKey: String?,
+    contactsRequestCount: Int,
+): LinkedContactAccessState {
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    val contactsGranted = hasReadContactsPermission(context)
+    val shouldSendToSettings = lookupKey != null &&
+        !contactsGranted &&
+        contactsRequestCount > 0 &&
+        activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) == false
+    val linkedContact = remember(lookupKey, contactsGranted) {
+        if (!contactsGranted || lookupKey == null) {
+            null
+        } else {
+            loadLinkedContactSummary(context, lookupKey)
+        }
+    }
+
+    return LinkedContactAccessState(
+        contactsGranted = contactsGranted,
+        shouldSendToSettings = shouldSendToSettings,
+        linkedContact = linkedContact,
+    )
+}
 
 fun hasReadContactsPermission(context: Context): Boolean = ContextCompat.checkSelfPermission(
     context,

@@ -1,25 +1,7 @@
 package com.staninna.flowerfriends.notifications
 
 import com.staninna.flowerfriends.calllog.RecentCallSuggestion
-import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
-import java.time.LocalDate
-
-internal fun bloomsNeedingCare(
-    blooms: List<Bloom>,
-    today: LocalDate,
-): List<Bloom> = blooms.filter { shouldPromptForCare(it, today) }
-
-internal fun shouldPromptForCare(
-    bloom: Bloom,
-    today: LocalDate,
-): Boolean {
-    val snoozedUntil = BloomCare.parseLocalDateKey(bloom.snoozedUntil)
-    if (snoozedUntil != null && snoozedUntil.isAfter(today)) return false
-
-    val planTomorrow = bloom.plannedDate == BloomCare.localDateKey(today.plusDays(1))
-    return BloomCare.careBand(bloom.health) == BloomCare.CareBand.NEEDS_CARE || planTomorrow
-}
 
 internal data class CareNotificationCopy(
     val title: String,

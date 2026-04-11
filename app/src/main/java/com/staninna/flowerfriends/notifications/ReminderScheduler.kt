@@ -21,6 +21,7 @@ import com.staninna.flowerfriends.FlowerFriendsApplication
 import com.staninna.flowerfriends.MainActivity
 import com.staninna.flowerfriends.R
 import com.staninna.flowerfriends.calllog.RecentCallSuggestion
+import com.staninna.flowerfriends.domain.BloomAttention
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
 import kotlinx.coroutines.runBlocking
@@ -69,7 +70,7 @@ class WorkManagerReminderScheduler(
             } else {
                 null
             }
-            val reminders = bloomsNeedingCare(blooms, LocalDate.now()).take(3)
+            val reminders = BloomAttention.bloomsNeedingCare(blooms, app.timeProvider.today()).take(3)
             if (reminders.isEmpty() && callSuggestion == null) return@runBlocking
 
             val notifier = BloomReminderNotifier(context)
@@ -88,7 +89,7 @@ class BloomReminderWorker(
         try {
             if (!app.preferences.remindersEnabled()) return Result.success()
 
-            val todayKey = BloomCare.todayKey()
+            val todayKey = BloomCare.localDateKey(app.timeProvider.today())
             val lastReminderDay = app.preferences.lastReminderDay()
             if (lastReminderDay == todayKey) return Result.success()
 
@@ -99,7 +100,7 @@ class BloomReminderWorker(
             } else {
                 null
             }
-            val reminders = bloomsNeedingCare(blooms, LocalDate.now()).take(3)
+            val reminders = BloomAttention.bloomsNeedingCare(blooms, app.timeProvider.today()).take(3)
             if (reminders.isEmpty() && callSuggestion == null) return Result.success()
 
             val notifier = BloomReminderNotifier(applicationContext)
@@ -128,18 +129,16 @@ class ReminderActionReceiver : BroadcastReceiver() {
             when (intent.action) {
                 ActionLogCheckIn -> {
                     app.repository.logCheckIn(bloomId)
-                    app.repository.refreshHealth()
                 }
 
                 ActionCountCall -> {
                     app.repository.logCheckIn(bloomId)
-                    app.repository.refreshHealth()
                 }
 
                 ActionSnooze -> {
                     app.repository.snoozeBloom(
                         bloomId = bloomId,
-                        until = BloomCare.localDateKey(LocalDate.now().plusDays(3)),
+                        until = BloomCare.localDateKey(app.timeProvider.today().plusDays(3)),
                     )
                 }
             }

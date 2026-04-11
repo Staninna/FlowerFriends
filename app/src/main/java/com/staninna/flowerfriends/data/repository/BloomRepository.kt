@@ -1,6 +1,7 @@
 package com.staninna.flowerfriends.data.repository
 
 import androidx.room.withTransaction
+import com.staninna.flowerfriends.core.TimeProvider
 import com.staninna.flowerfriends.data.bootstrap.buildSeedBlooms
 import com.staninna.flowerfriends.data.local.AppDatabase
 import com.staninna.flowerfriends.data.toDomain
@@ -12,28 +13,19 @@ import com.staninna.flowerfriends.domain.model.Interaction
 import com.staninna.flowerfriends.domain.model.InteractionType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.time.LocalDate
-
 class BloomRepository(
     private val database: AppDatabase,
+    private val timeProvider: TimeProvider,
 ) {
     private val bloomDao = database.bloomDao()
     private val interactionDao = database.interactionDao()
 
     fun observeBlooms(): Flow<List<Bloom>> = bloomDao.observeBlooms().map { entities ->
-        val today = LocalDate.now()
-        entities
-            .map { it.toDomain() }
-            .map { BloomCare.reconcile(it, today) }
-            .sortedBy { it.health }
+        reconcileBlooms(entities.map { it.toDomain() })
     }
 
     suspend fun currentBlooms(): List<Bloom> {
-        val today = LocalDate.now()
-        return bloomDao.getAll()
-            .map { it.toDomain() }
-            .map { BloomCare.reconcile(it, today) }
-            .sortedBy { it.health }
+        return reconcileBlooms(bloomDao.getAll().map { it.toDomain() })
     }
 
     fun observeRecentInteractions(
@@ -46,26 +38,14 @@ class BloomRepository(
     suspend fun seedIfEmpty() {
         if (bloomDao.count() > 0) return
 
-        val today = BloomCare.todayKey()
+        val today = BloomCare.localDateKey(timeProvider.today())
         bloomDao.insertAll(
             buildSeedBlooms(today).map { it.toEntity() },
         )
     }
 
-    suspend fun refreshHealth() {
-        val today = LocalDate.now()
-        database.withTransaction {
-            bloomDao.getAll().forEach { entity ->
-                val refreshed = BloomCare.reconcile(entity.toDomain(), today).toEntity()
-                if (refreshed.health != entity.health || refreshed.healthUpdatedAt != entity.healthUpdatedAt) {
-                    bloomDao.update(refreshed)
-                }
-            }
-        }
-    }
-
     suspend fun addBloom(draft: BloomDraft): Long {
-        val today = BloomCare.todayKey()
+        val today = BloomCare.localDateKey(timeProvider.today())
         return bloomDao.insert(
             Bloom(
                 id = 0,
@@ -147,7 +127,7 @@ class BloomRepository(
         type: InteractionType,
         note: String = "",
     ) {
-        val today = LocalDate.now()
+        val today = timeProvider.today()
         database.withTransaction {
             val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
             val updatedBloom = when (type) {
@@ -179,7 +159,7 @@ class BloomRepository(
     }
 
     suspend fun clearSnoozeIfExpired() {
-        val today = LocalDate.now()
+        val today = timeProvider.today()
         database.withTransaction {
             bloomDao.getAll().forEach { entity ->
                 val bloom = entity.toDomain()
@@ -193,5 +173,12 @@ class BloomRepository(
                 }
             }
         }
+    }
+
+    private fun reconcileBlooms(blooms: List<Bloom>): List<Bloom> {
+        val today = timeProvider.today()
+        return blooms
+            .map { BloomCare.reconcile(it, today) }
+            .sortedBy { it.health }
     }
 }
