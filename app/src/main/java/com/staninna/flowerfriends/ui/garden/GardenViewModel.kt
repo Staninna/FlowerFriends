@@ -1,10 +1,13 @@
 package com.staninna.flowerfriends.ui.garden
 
+import com.staninna.flowerfriends.BuildConfig
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.staninna.flowerfriends.calllog.CallLogRepository
 import com.staninna.flowerfriends.calllog.RecentCallSuggestion
+import com.staninna.flowerfriends.core.AppUpdateChecker
+import com.staninna.flowerfriends.core.AppUpdateInfo
 import com.staninna.flowerfriends.data.repository.BloomRepository
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
@@ -25,11 +28,14 @@ import kotlinx.coroutines.launch
 class GardenViewModel(
     private val repository: BloomRepository,
     private val callLogRepository: CallLogRepository,
+    private val appUpdateChecker: AppUpdateChecker,
 ) : ViewModel() {
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
     private val _recentCallSuggestion = MutableStateFlow<RecentCallSuggestion?>(null)
     val recentCallSuggestion: StateFlow<RecentCallSuggestion?> = _recentCallSuggestion.asStateFlow()
+    private val _updateCheckState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
+    val updateCheckState: StateFlow<UpdateCheckState> = _updateCheckState.asStateFlow()
     private val selectedBloomId = MutableStateFlow<Long?>(null)
 
     val blooms: StateFlow<List<Bloom>> = repository.observeBlooms()
@@ -150,6 +156,28 @@ class GardenViewModel(
         }
     }
 
+    fun checkForUpdates() {
+        viewModelScope.launch {
+            _updateCheckState.value = UpdateCheckState.Checking
+            _updateCheckState.value = try {
+                val latest = appUpdateChecker.fetchLatest()
+                if (latest.versionCode > BuildConfig.VERSION_CODE) {
+                    UpdateCheckState.UpdateAvailable(
+                        latest = latest,
+                        currentVersion = BuildConfig.VERSION_NAME,
+                    )
+                } else {
+                    UpdateCheckState.UpToDate(
+                        currentVersion = BuildConfig.VERSION_NAME,
+                        releaseUrl = latest.releaseUrl,
+                    )
+                }
+            } catch (error: Throwable) {
+                UpdateCheckState.Error(error.message ?: "Update check failed.")
+            }
+        }
+    }
+
     private suspend fun maybeShowRecentCallSuggestionForBloom(
         bloomId: Long,
         contactLookupKey: String?,
@@ -186,12 +214,29 @@ class GardenViewModel(
         fun factory(
             repository: BloomRepository,
             callLogRepository: CallLogRepository,
+            appUpdateChecker: AppUpdateChecker,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return GardenViewModel(repository, callLogRepository) as T
+                    return GardenViewModel(repository, callLogRepository, appUpdateChecker) as T
                 }
             }
     }
+}
+
+sealed interface UpdateCheckState {
+    data object Idle : UpdateCheckState
+    data object Checking : UpdateCheckState
+    data class UpToDate(
+        val currentVersion: String,
+        val releaseUrl: String,
+    ) : UpdateCheckState
+    data class UpdateAvailable(
+        val latest: AppUpdateInfo,
+        val currentVersion: String,
+    ) : UpdateCheckState
+    data class Error(
+        val message: String,
+    ) : UpdateCheckState
 }

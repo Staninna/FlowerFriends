@@ -15,6 +15,7 @@ App can:
 - Show recent interaction history for each bloom.
 - Send daily reminder notifications.
 - Suggest counting real phone calls as care when call log integration enabled.
+- Check GitHub releases for app updates from settings.
 
 ## Bloom Model
 
@@ -40,7 +41,7 @@ Each bloom stores:
 - `Do now` rows support one-tap `Texted`, `Called`, `Plan`, and `Snooze`.
 - Tapping bloom opens care dialog.
 - Extra tile opens add dialog.
-- Settings dialog controls reminders, reminder time, call-log integration, and test notification.
+- Settings dialog controls reminders, reminder time, call-log integration, test notification, and update checks.
 - Linked blooms get direct `Text`, `Call`, and `Open` contact actions inside care dialog.
 
 ## Adding And Editing Blooms
@@ -178,9 +179,16 @@ Notification-specific behavior:
 ## Permissions
 
 Declared permissions:
+- `INTERNET`
 - `POST_NOTIFICATIONS`
 - `READ_CALL_LOG`
 - `READ_CONTACTS`
+
+Update behavior:
+- Settings has `Check now` action for app updates.
+- Update check fetches `latest.json` from GitHub Releases.
+- If newer release exists, settings shows latest version and opens GitHub release page.
+- If app already current, settings says so and still lets user open releases page.
 
 Permission behavior:
 - Notification permission requested only when reminders turned on, and only on Android 13+.

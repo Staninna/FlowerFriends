@@ -67,6 +67,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.staninna.flowerfriends.calllog.RecentCallSuggestion
 import com.staninna.flowerfriends.R
+import com.staninna.flowerfriends.core.AppUpdateChecker
 import com.staninna.flowerfriends.domain.BloomAttention
 import com.staninna.flowerfriends.domain.BloomCare
 import com.staninna.flowerfriends.domain.model.Bloom
@@ -108,12 +109,14 @@ fun GardenScreen(
     remindersEnabled: Boolean,
     callLogEnabled: Boolean,
     reminderHour: Int,
+    updateCheckState: UpdateCheckState,
     notificationPermissionNeeded: Boolean,
     callLogPermissionNeeded: Boolean,
     onToggleReminders: () -> Unit,
     onToggleCallLog: () -> Unit,
     onSetReminderHour: (Int) -> Unit,
     onSendTestNotification: () -> Unit,
+    onCheckForUpdates: () -> Unit,
     onSelectBloom: (Long?) -> Unit,
     onConfirmRecentCall: () -> Unit,
     onDismissRecentCall: () -> Unit,
@@ -296,6 +299,7 @@ fun GardenScreen(
                 remindersEnabled = remindersEnabled,
                 callLogEnabled = callLogEnabled,
                 reminderHour = reminderHour,
+                updateCheckState = updateCheckState,
                 notificationPermissionNeeded = notificationPermissionNeeded,
                 callLogPermissionNeeded = callLogPermissionNeeded,
                 onDismiss = { showSettingsDialog = false },
@@ -303,6 +307,7 @@ fun GardenScreen(
                 onToggleCallLog = onToggleCallLog,
                 onSetReminderHour = onSetReminderHour,
                 onSendTestNotification = onSendTestNotification,
+                onCheckForUpdates = onCheckForUpdates,
             )
         }
     }
@@ -525,6 +530,7 @@ private fun SettingsDialog(
     remindersEnabled: Boolean,
     callLogEnabled: Boolean,
     reminderHour: Int,
+    updateCheckState: UpdateCheckState,
     notificationPermissionNeeded: Boolean,
     callLogPermissionNeeded: Boolean,
     onDismiss: () -> Unit,
@@ -532,7 +538,9 @@ private fun SettingsDialog(
     onToggleCallLog: () -> Unit,
     onSetReminderHour: (Int) -> Unit,
     onSendTestNotification: () -> Unit,
+    onCheckForUpdates: () -> Unit,
 ) {
+    val uriHandler = LocalUriHandler.current
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -569,7 +577,7 @@ private fun SettingsDialog(
                     StickerSectionTitle(
                         eyebrow = "Settings",
                         title = "Device features",
-                        body = "Small controls for reminders and recent calls.",
+                        body = "Small controls for reminders, recent calls, and app updates.",
                     )
 
                     SettingRow(
@@ -611,6 +619,20 @@ private fun SettingsDialog(
                     )
 
                     HorizontalDivider(color = BlossomPalette.subtleStroke, thickness = 2.dp)
+                    UpdateRow(
+                        state = updateCheckState,
+                        onCheckForUpdates = onCheckForUpdates,
+                        onOpenRelease = {
+                            val url = when (val state = updateCheckState) {
+                                is UpdateCheckState.UpdateAvailable -> state.latest.releaseUrl
+                                is UpdateCheckState.UpToDate -> state.releaseUrl
+                                else -> AppUpdateChecker.ReleasesUrl
+                            }
+                            uriHandler.openUri(url)
+                        },
+                    )
+
+                    HorizontalDivider(color = BlossomPalette.subtleStroke, thickness = 2.dp)
                     StickerButton(
                         text = "Close",
                         onClick = onDismiss,
@@ -618,6 +640,56 @@ private fun SettingsDialog(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun UpdateRow(
+    state: UpdateCheckState,
+    onCheckForUpdates: () -> Unit,
+    onOpenRelease: () -> Unit,
+) {
+    val body = when (state) {
+        UpdateCheckState.Idle -> "Check GitHub release feed for newer APK builds."
+        UpdateCheckState.Checking -> "Checking latest.json from GitHub releases."
+        is UpdateCheckState.UpToDate -> "You are on v${state.currentVersion}. No newer release found."
+        is UpdateCheckState.UpdateAvailable -> "Update ready: v${state.latest.version} (you have v${state.currentVersion})."
+        is UpdateCheckState.Error -> state.message
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = "App updates",
+            style = MaterialTheme.typography.titleMedium,
+            color = Ink,
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = BlossomPalette.mutedText,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            StickerButton(
+                text = if (state == UpdateCheckState.Checking) "Checking..." else "Check now",
+                onClick = onCheckForUpdates,
+                modifier = Modifier.weight(1f),
+                enabled = state != UpdateCheckState.Checking,
+                containerColor = Color(0xFFFFE7A3),
+                contentColor = Ink,
+            )
+            StickerButton(
+                text = "Open release",
+                onClick = onOpenRelease,
+                modifier = Modifier.weight(1f),
+                containerColor = Color(0xFFF1E8EC),
+            )
         }
     }
 }
@@ -1106,12 +1178,14 @@ private fun GardenPreview() {
             remindersEnabled = true,
             callLogEnabled = true,
             reminderHour = 9,
+            updateCheckState = UpdateCheckState.Idle,
             notificationPermissionNeeded = true,
             callLogPermissionNeeded = false,
             onToggleReminders = {},
             onToggleCallLog = {},
             onSetReminderHour = {},
             onSendTestNotification = {},
+            onCheckForUpdates = {},
             onSelectBloom = {},
             onConfirmRecentCall = {},
             onDismissRecentCall = {},
