@@ -5,8 +5,33 @@ set -euo pipefail
 MAIN_BRANCH=main
 RELEASE_BRANCH=release
 VERSION_FILE=version.properties
+NO_BUMP=0
 
 cd "$(dirname "$0")"
+
+usage() {
+  echo "Usage: ./release.sh [--no-bump]"
+}
+
+parse_args() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --no-bump)
+        NO_BUMP=1
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      *)
+        echo "Unknown arg: $1"
+        usage
+        exit 1
+        ;;
+    esac
+    shift
+  done
+}
 
 require_clean_tree() {
   if ! git diff --quiet || ! git diff --cached --quiet; then
@@ -104,15 +129,20 @@ push_release() {
   git push origin "$RELEASE_BRANCH"
 }
 
+parse_args "$@"
 require_clean_tree
 require_branch
 read_version
-pick_bump
-bump_version "$BUMP"
-write_version
+if [[ "$NO_BUMP" -eq 0 ]]; then
+  pick_bump
+  bump_version "$BUMP"
+  write_version
 
-git add "$VERSION_FILE"
-git commit -m "Bump version to v$VERSION_NAME"
+  git add "$VERSION_FILE"
+  git commit -m "Bump version to v$VERSION_NAME"
+else
+  echo "No bump. Releasing v$VERSION_NAME"
+fi
 
 ensure_release_branch
 merge_main_into_release

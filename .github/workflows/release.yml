@@ -36,6 +36,18 @@ jobs:
       - name: Build release APK
         run: ./gradlew assembleRelease
 
+      - name: Write latest.json
+        run: |
+          cat <<EOF > latest.json
+          {
+            "version": "${{ steps.version.outputs.name }}",
+            "versionCode": ${{ steps.version.outputs.code }},
+            "tag": "v${{ steps.version.outputs.name }}",
+            "releaseUrl": "https://github.com/${{ github.repository }}/releases/tag/v${{ steps.version.outputs.name }}",
+            "apkUrl": "https://github.com/${{ github.repository }}/releases/download/v${{ steps.version.outputs.name }}/app-release.apk"
+          }
+          EOF
+
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -44,4 +56,6 @@ jobs:
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            latest.json
