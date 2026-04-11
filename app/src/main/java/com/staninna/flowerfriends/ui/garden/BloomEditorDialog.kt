@@ -1,8 +1,10 @@
 package com.staninna.flowerfriends.ui.garden
 
 import android.app.DatePickerDialog
+import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -71,11 +74,13 @@ internal fun AddEditBloomDialog(
     onDelete: (() -> Unit)?,
 ) {
     val context = LocalContext.current
+    val activity = context.findActivity()
     var name by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.name ?: "") }
     var flowerType by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.flowerType ?: FlowerType.BLUE) }
     var contactLookupKey by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.contactLookupKey) }
     var relationshipMode by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.relationshipMode ?: RelationshipMode.MIXED) }
     var profileNote by rememberSaveable(initialBloom?.id) { mutableStateOf(initialBloom?.profileNote ?: "") }
+    var contactsRequestCount by rememberSaveable { mutableIntStateOf(0) }
     var intervalParts by remember(initialBloom?.id) {
         mutableStateOf(
             initialBloom?.let { BloomCare.seeEveryDaysToYmw(it.seeEveryDays) } ?: IntervalParts(0, 0, 1, 0),
@@ -86,10 +91,26 @@ internal fun AddEditBloomDialog(
             initialBloom?.seeEveryDays?.let { it !in presetCadences.map(PresetCadence::days) } ?: false,
         )
     }
-    val linkedContact = remember(initialBloom?.id, contactLookupKey) {
-        contactLookupKey?.let { lookupKey -> loadLinkedContactSummary(context, lookupKey) }
+    val contactsGranted = hasReadContactsPermission(context)
+    val shouldSendToSettings = contactLookupKey != null &&
+        !contactsGranted &&
+        contactsRequestCount > 0 &&
+        activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) == false
+    val linkedContact = remember(initialBloom?.id, contactLookupKey, contactsGranted) {
+        if (!contactsGranted) {
+            null
+        } else {
+            contactLookupKey?.let { lookupKey -> loadLinkedContactSummary(context, lookupKey) }
+        }
     }
     val totalDays = remember(intervalParts) { BloomCare.intervalTotalDays(intervalParts).coerceAtLeast(1) }
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            contactsRequestCount += 1
+        }
+    }
     val contactPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickContact(),
     ) { uri ->
@@ -156,17 +177,53 @@ internal fun AddEditBloomDialog(
                             containerColor = Color(0xFFD7ECFF),
                         )
                         if (contactLookupKey != null) {
-                            Text(
-                                text = linkedContact?.displayName?.let { "Linked to $it" } ?: "Contact linked",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = BlossomPalette.mutedText,
-                            )
-                            if (!linkedContact?.phoneNumber.isNullOrBlank()) {
-                                Text(
-                                    text = linkedContact?.phoneNumber.orEmpty(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = BlossomPalette.mutedText,
-                                )
+                            AnimatedContent(Pair(contactsGranted, linkedContact != null)) { (granted, resolved) ->
+                                if (granted && resolved) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            text = linkedContact?.displayName?.let { "Linked to $it" } ?: "Contact linked",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = BlossomPalette.mutedText,
+                                        )
+                                        if (!linkedContact?.phoneNumber.isNullOrBlank()) {
+                                            Text(
+                                                text = linkedContact?.phoneNumber.orEmpty(),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = BlossomPalette.mutedText,
+                                            )
+                                        }
+                                    }
+                                } else if (granted) {
+                                    Text(
+                                        text = "Contact linked, but details unavailable. Contact may have changed or been removed.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = BlossomPalette.mutedText,
+                                    )
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(
+                                            text = if (shouldSendToSettings) {
+                                                "Contact linked. Android blocked contacts access. Open settings to allow details."
+                                            } else {
+                                                "Contact linked. Allow contacts access to show who it is."
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = BlossomPalette.mutedText,
+                                        )
+                                        StickerButton(
+                                            text = if (shouldSendToSettings) "Open settings" else "Allow contacts",
+                                            onClick = {
+                                                if (shouldSendToSettings) {
+                                                    openAppSettings(context)
+                                                } else {
+                                                    contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                                }
+                                            },
+                                            modifier = Modifier.width(170.dp),
+                                            containerColor = Color(0xFFFFE7A3),
+                                        )
+                                    }
+                                }
                             }
                             StickerChip(
                                 text = "Unlink contact",

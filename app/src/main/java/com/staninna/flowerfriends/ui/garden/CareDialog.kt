@@ -1,5 +1,6 @@
 package com.staninna.flowerfriends.ui.garden
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.animateContentSize
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -56,6 +58,8 @@ import com.staninna.flowerfriends.ui.theme.StickerSectionTitle
 import com.staninna.flowerfriends.ui.theme.StickerSurface
 import com.staninna.flowerfriends.ui.theme.StickerTextField
 import java.time.LocalDate
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 
 @Composable
 internal fun CareDialog(
@@ -72,14 +76,33 @@ internal fun CareDialog(
     onCompleteHangout: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val activity = context.findActivity()
     var tab by rememberSaveable(bloom.id) { mutableStateOf("water") }
     var planDate by rememberSaveable(bloom.id, bloom.plannedDate) { mutableStateOf(bloom.plannedDate ?: todayKey) }
     var planNote by rememberSaveable(bloom.id, bloom.planNote) { mutableStateOf(bloom.planNote) }
     var selectedInteractionType by rememberSaveable(bloom.id) { mutableStateOf(InteractionType.TEXTED) }
     var interactionNote by rememberSaveable(bloom.id) { mutableStateOf("") }
     var hangoutNote by rememberSaveable(bloom.id) { mutableStateOf("") }
-    val linkedContact = remember(bloom.id, bloom.contactLookupKey) { bloom.contactLookupKey }
-        ?.let { lookupKey -> loadLinkedContactSummary(context, lookupKey) }
+    var contactsRequestCount by rememberSaveable(bloom.id) { mutableIntStateOf(0) }
+    val contactsGranted = hasReadContactsPermission(context)
+    val shouldSendToSettings = bloom.contactLookupKey != null &&
+        !contactsGranted &&
+        contactsRequestCount > 0 &&
+        activity?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) == false
+    val linkedContact = remember(bloom.id, bloom.contactLookupKey, contactsGranted) {
+        if (!contactsGranted) {
+            null
+        } else {
+            bloom.contactLookupKey?.let { lookupKey -> loadLinkedContactSummary(context, lookupKey) }
+        }
+    }
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            contactsRequestCount += 1
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -165,56 +188,86 @@ internal fun CareDialog(
                         }
                     }
 
-                    if (linkedContact != null) {
-                        Text(
-                            text = "Linked contact: ${linkedContact.displayName ?: "Saved contact"}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = BlossomPalette.mutedText,
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            StickerButton(
-                                text = "Text",
-                                onClick = {
-                                    openExternal(
-                                        context,
-                                        Intent(
-                                            Intent.ACTION_SENDTO,
-                                            Uri.parse("smsto:${Uri.encode(linkedContact.phoneNumber.orEmpty())}"),
-                                        ),
-                                    )
+                    if (!bloom.contactLookupKey.isNullOrBlank()) {
+                        if (contactsGranted && linkedContact != null) {
+                            Text(
+                                text = "Linked contact: ${linkedContact.displayName ?: "Saved contact"}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BlossomPalette.mutedText,
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                StickerButton(
+                                    text = "Text",
+                                    onClick = {
+                                        openExternal(
+                                            context,
+                                            Intent(
+                                                Intent.ACTION_SENDTO,
+                                                Uri.parse("smsto:${Uri.encode(linkedContact.phoneNumber.orEmpty())}"),
+                                            ),
+                                        )
+                                    },
+                                    modifier = Modifier.width(104.dp),
+                                    enabled = !linkedContact.phoneNumber.isNullOrBlank(),
+                                    containerColor = Color(0xFFD7ECFF),
+                                )
+                                StickerButton(
+                                    text = "Call",
+                                    onClick = {
+                                        openExternal(
+                                            context,
+                                            Intent(
+                                                Intent.ACTION_DIAL,
+                                                Uri.parse("tel:${Uri.encode(linkedContact.phoneNumber.orEmpty())}"),
+                                            ),
+                                        )
+                                    },
+                                    modifier = Modifier.width(104.dp),
+                                    enabled = !linkedContact.phoneNumber.isNullOrBlank(),
+                                    containerColor = Color(0xFFE8DFFF),
+                                )
+                                StickerButton(
+                                    text = "Open",
+                                    onClick = {
+                                        linkedContact.contactUri?.let { uri ->
+                                            openExternal(context, Intent(Intent.ACTION_VIEW, uri))
+                                        }
+                                    },
+                                    modifier = Modifier.width(104.dp),
+                                    enabled = linkedContact.contactUri != null,
+                                    containerColor = Color(0xFFDDF5D6),
+                                )
+                            }
+                        } else if (contactsGranted) {
+                            Text(
+                                text = "Contact linked, but details unavailable. Contact may have changed or been removed.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BlossomPalette.mutedText,
+                            )
+                        } else {
+                            Text(
+                                text = if (shouldSendToSettings) {
+                                    "Contact linked. Android blocked contacts access. Open settings to restore linked-contact actions."
+                                } else {
+                                    "Contact linked. Allow contacts access to show contact actions."
                                 },
-                                modifier = Modifier.width(104.dp),
-                                enabled = !linkedContact.phoneNumber.isNullOrBlank(),
-                                containerColor = Color(0xFFD7ECFF),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = BlossomPalette.mutedText,
                             )
                             StickerButton(
-                                text = "Call",
+                                text = if (shouldSendToSettings) "Open settings" else "Allow contacts",
                                 onClick = {
-                                    openExternal(
-                                        context,
-                                        Intent(
-                                            Intent.ACTION_DIAL,
-                                            Uri.parse("tel:${Uri.encode(linkedContact.phoneNumber.orEmpty())}"),
-                                        ),
-                                    )
-                                },
-                                modifier = Modifier.width(104.dp),
-                                enabled = !linkedContact.phoneNumber.isNullOrBlank(),
-                                containerColor = Color(0xFFE8DFFF),
-                            )
-                            StickerButton(
-                                text = "Open",
-                                onClick = {
-                                    linkedContact.contactUri?.let { uri ->
-                                        openExternal(context, Intent(Intent.ACTION_VIEW, uri))
+                                    if (shouldSendToSettings) {
+                                        openAppSettings(context)
+                                    } else {
+                                        contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                                     }
                                 },
-                                modifier = Modifier.width(104.dp),
-                                enabled = linkedContact.contactUri != null,
-                                containerColor = Color(0xFFDDF5D6),
+                                modifier = Modifier.width(170.dp),
+                                containerColor = Color(0xFFFFE7A3),
                             )
                         }
                     }
