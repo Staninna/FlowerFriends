@@ -124,6 +124,15 @@ class GardenViewModel(
         }
     }
 
+    fun snoozeBloom(
+        bloomId: Long,
+        until: String,
+    ) {
+        viewModelScope.launch {
+            repository.snoozeBloom(bloomId, until)
+        }
+    }
+
     fun completeHangout(
         bloomId: Long,
         note: String = "",

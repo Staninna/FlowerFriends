@@ -126,6 +126,7 @@ fun FlowerFriendsApp() {
         onSavePlan = gardenViewModel::savePlan,
         onClearPlan = gardenViewModel::clearPlan,
         onCompleteHangout = { bloomId, note -> gardenViewModel.completeHangout(bloomId, note) },
+        onSnoozeBloom = gardenViewModel::snoozeBloom,
         todayKey = gardenViewModel.todayKey(),
     )
 }

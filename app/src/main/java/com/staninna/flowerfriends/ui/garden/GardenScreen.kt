@@ -97,6 +97,7 @@ import com.staninna.flowerfriends.ui.theme.StickerTextField
 import com.staninna.flowerfriends.ui.theme.Tangerine
 import com.staninna.flowerfriends.ui.theme.WaterBlue
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 @Composable
 fun GardenScreen(
@@ -123,6 +124,7 @@ fun GardenScreen(
     onSavePlan: (Long, String, String) -> Unit,
     onClearPlan: (Long) -> Unit,
     onCompleteHangout: (Long, String) -> Unit,
+    onSnoozeBloom: (Long, String) -> Unit,
     todayKey: String,
 ) {
     var selectedBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -134,6 +136,9 @@ fun GardenScreen(
         val compact = maxWidth < 430.dp
         val selectedBloom = blooms.firstOrNull { it.id == selectedBloomId }
         val editingBloom = blooms.firstOrNull { it.id == editingBloomId }
+        val inboxBlooms = remember(blooms, todayKey) {
+            blooms.filter { shouldShowInInbox(it, todayKey) }.take(4)
+        }
 
         Box(
             modifier = Modifier
@@ -182,6 +187,31 @@ fun GardenScreen(
                         onDismissRecentCall = onDismissRecentCall,
                         onOpenSettings = { showSettingsDialog = true },
                     )
+                }
+
+                if (inboxBlooms.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DoNowSection(
+                            blooms = inboxBlooms,
+                            todayKey = todayKey,
+                            onOpen = { bloom ->
+                                selectedBloomId = bloom.id
+                                onSelectBloom(bloom.id)
+                            },
+                            onLogTexted = { bloom -> onLogCheckIn(bloom.id, "") },
+                            onLogCalled = { bloom -> onLogInteraction(bloom.id, InteractionType.CALLED, "") },
+                            onQuickPlan = { bloom ->
+                                val tomorrow = BloomCare.localDateKey(LocalDate.now().plusDays(1))
+                                onSavePlan(bloom.id, tomorrow, bloom.planNote)
+                            },
+                            onSnooze = { bloom ->
+                                onSnoozeBloom(
+                                    bloom.id,
+                                    BloomCare.localDateKey(LocalDate.now().plusDays(3)),
+                                )
+                            },
+                        )
+                    }
                 }
 
                 items(items = blooms, key = { it.id }) { bloom ->
@@ -274,6 +304,125 @@ fun GardenScreen(
             )
         }
     }
+}
+
+@Composable
+private fun DoNowSection(
+    blooms: List<Bloom>,
+    todayKey: String,
+    onOpen: (Bloom) -> Unit,
+    onLogTexted: (Bloom) -> Unit,
+    onLogCalled: (Bloom) -> Unit,
+    onQuickPlan: (Bloom) -> Unit,
+    onSnooze: (Bloom) -> Unit,
+) {
+    StickerSurface(
+        containerColor = Color(0xFFFFFBF0),
+        shadowColor = LemonPop.copy(alpha = 0.12f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            StickerSectionTitle(
+                eyebrow = "Do now",
+                title = "Fast moves",
+                body = "One-tap actions for blooms that need attention first.",
+            )
+
+            blooms.forEach { bloom ->
+                InboxBloomRow(
+                    bloom = bloom,
+                    todayKey = todayKey,
+                    onOpen = { onOpen(bloom) },
+                    onLogTexted = { onLogTexted(bloom) },
+                    onLogCalled = { onLogCalled(bloom) },
+                    onQuickPlan = { onQuickPlan(bloom) },
+                    onSnooze = { onSnooze(bloom) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InboxBloomRow(
+    bloom: Bloom,
+    todayKey: String,
+    onOpen: () -> Unit,
+    onLogTexted: () -> Unit,
+    onLogCalled: () -> Unit,
+    onQuickPlan: () -> Unit,
+    onSnooze: () -> Unit,
+) {
+    StickerSurface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen),
+        containerColor = CloudColor,
+        shadowColor = BlossomPalette.shadow.copy(alpha = 0.08f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = bloom.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Ink,
+                    )
+                    Text(
+                        text = inboxReasonLabel(bloom, todayKey),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = BlossomPalette.mutedText,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                StickerBadge(
+                    text = relativeHealthLabel(bloom.health),
+                    color = healthColor(bloom.health).copy(alpha = 0.22f),
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                QuickActionChip(label = "Texted", onClick = onLogTexted, color = Color(0xFFD7ECFF))
+                QuickActionChip(label = "Called", onClick = onLogCalled, color = Color(0xFFE8DFFF))
+                QuickActionChip(label = "Plan", onClick = onQuickPlan, color = Color(0xFFDDF5D6))
+                QuickActionChip(label = "Snooze", onClick = onSnooze, color = Color(0xFFF5E0E7))
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickActionChip(
+    label: String,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    StickerChip(
+        text = label,
+        selected = false,
+        onClick = onClick,
+        selectedColor = color,
+        unselectedColor = color,
+    )
 }
 
 @Composable
@@ -878,6 +1027,50 @@ private fun isPlannedSoon(bloom: Bloom): Boolean {
     return !planned.isBefore(today) && !planned.isAfter(today.plusDays(2))
 }
 
+private fun shouldShowInInbox(
+    bloom: Bloom,
+    todayKey: String,
+): Boolean {
+    val today = BloomCare.parseLocalDateKey(todayKey) ?: LocalDate.now()
+    val planned = BloomCare.parseLocalDateKey(bloom.plannedDate)
+    return isOverdue(bloom) || (planned != null && !planned.isAfter(today.plusDays(1)))
+}
+
+private fun inboxReasonLabel(
+    bloom: Bloom,
+    todayKey: String,
+): String {
+    val today = BloomCare.parseLocalDateKey(todayKey) ?: LocalDate.now()
+    val planned = BloomCare.parseLocalDateKey(bloom.plannedDate)
+    return when {
+        planned != null && !planned.isAfter(today) -> "Plan is due ${relativeDateShort(planned, today)}."
+        planned != null && planned == today.plusDays(1) -> "Plan is tomorrow."
+        isOverdue(bloom) -> {
+            val lastTouch = bloom.lastChattedAt ?: bloom.lastInPersonAt
+            val days = lastTouch?.let { BloomCare.diffCalendarDays(it, today) }
+            if (days == null || days <= 0) {
+                "Needs care now."
+            } else {
+                "Last care $days days ago."
+            }
+        }
+
+        else -> "Open bloom."
+    }
+}
+
+private fun relativeDateShort(
+    date: LocalDate,
+    today: LocalDate,
+): String {
+    val days = ChronoUnit.DAYS.between(date, today)
+    return when {
+        days <= 0L -> "today"
+        days == 1L -> "yesterday"
+        else -> "$days days ago"
+    }
+}
+
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun GardenPreview() {
@@ -944,6 +1137,7 @@ private fun GardenPreview() {
             onSavePlan = { _, _, _ -> },
             onClearPlan = {},
             onCompleteHangout = { _, _ -> },
+            onSnoozeBloom = { _, _ -> },
             todayKey = BloomCare.todayKey(),
         )
     }
