@@ -131,7 +131,9 @@ class BloomRepository(
         database.withTransaction {
             val current = bloomDao.getBloom(bloomId)?.toDomain() ?: return@withTransaction
             val updatedBloom = when (type) {
-                InteractionType.HUNG_OUT -> BloomCare.completeHangout(current, today)
+                InteractionType.HUNG_OUT,
+                InteractionType.VERIFIED_IN_PERSON,
+                -> BloomCare.completeHangout(current, today)
                 else -> BloomCare.logCheckIn(current, today)
             }
             bloomDao.update(updatedBloom.toEntity())

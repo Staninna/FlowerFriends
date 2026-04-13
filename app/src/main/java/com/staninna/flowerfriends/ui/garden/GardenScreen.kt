@@ -130,6 +130,7 @@ fun GardenScreen(
     onCompleteHangout: (Long, String) -> Unit,
     onSnoozeBloom: (Long, String) -> Unit,
     todayKey: String,
+    onOpenMeetConfirmation: ((Long) -> Unit)? = null,
 ) {
     var selectedBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editingBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -259,6 +260,15 @@ fun GardenScreen(
                 onSavePlan = { date, note -> onSavePlan(selectedBloom.id, date, note) },
                 onClearPlan = { onClearPlan(selectedBloom.id) },
                 onCompleteHangout = { note -> onCompleteHangout(selectedBloom.id, note) },
+                onOpenMeetConfirmation = if (onOpenMeetConfirmation != null) {
+                    {
+                        selectedBloomId = null
+                        onSelectBloom(null)
+                        onOpenMeetConfirmation(selectedBloom.id)
+                    }
+                } else {
+                    null
+                },
             )
         }
 

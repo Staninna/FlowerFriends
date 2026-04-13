@@ -9,13 +9,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.staninna.flowerfriends.FlowerFriendsApplication
 import com.staninna.flowerfriends.ui.garden.GardenScreen
 import com.staninna.flowerfriends.ui.garden.GardenViewModel
+import com.staninna.flowerfriends.ui.meet.MeetConfirmationDialog
+import com.staninna.flowerfriends.ui.meet.MeetViewModel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -30,6 +35,13 @@ fun FlowerFriendsApp() {
             appUpdateChecker = app.appUpdateChecker,
         ),
     )
+    val meetViewModel: MeetViewModel = viewModel(
+        factory = MeetViewModel.factory(
+            meetRepository = app.meetRepository,
+            crypto = app.meetCryptoProvider,
+            timeProvider = app.timeProvider,
+        ),
+    )
     val blooms by gardenViewModel.blooms.collectAsState()
     val recentInteractions by gardenViewModel.recentInteractions.collectAsState()
     val recentCallSuggestion by gardenViewModel.recentCallSuggestion.collectAsState()
@@ -37,6 +49,9 @@ fun FlowerFriendsApp() {
     val remindersEnabled by app.preferences.observeRemindersEnabled().collectAsState(initial = false)
     val callLogEnabled by app.preferences.observeCallLogEnabled().collectAsState(initial = false)
     val reminderHour by app.preferences.observeReminderHour().collectAsState(initial = 9)
+
+    var meetConfirmationBloomId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val meetBloom = meetConfirmationBloomId?.let { id -> blooms.firstOrNull { it.id == id } }
 
     val notificationPermissionNeeded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(
@@ -132,5 +147,15 @@ fun FlowerFriendsApp() {
         onCompleteHangout = { bloomId, note -> gardenViewModel.completeHangout(bloomId, note) },
         onSnoozeBloom = gardenViewModel::snoozeBloom,
         todayKey = gardenViewModel.todayKey(),
+        onOpenMeetConfirmation = { bloomId -> meetConfirmationBloomId = bloomId },
     )
+
+    if (meetBloom != null) {
+        MeetConfirmationDialog(
+            bloomId = meetBloom.id,
+            bloomName = meetBloom.name,
+            viewModel = meetViewModel,
+            onDismiss = { meetConfirmationBloomId = null },
+        )
+    }
 }

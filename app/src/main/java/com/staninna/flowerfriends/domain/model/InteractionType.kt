@@ -6,4 +6,5 @@ enum class InteractionType {
     HUNG_OUT,
     SENT_MEME,
     CUSTOM,
+    VERIFIED_IN_PERSON,
 }
