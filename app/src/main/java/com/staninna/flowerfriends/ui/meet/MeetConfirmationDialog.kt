@@ -1,14 +1,19 @@
 package com.staninna.flowerfriends.ui.meet
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.Image
+import com.staninna.flowerfriends.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -24,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -34,7 +41,9 @@ import com.staninna.flowerfriends.ui.theme.Ink
 import com.staninna.flowerfriends.ui.theme.StickerButton
 import com.staninna.flowerfriends.ui.theme.StickerSectionTitle
 import com.staninna.flowerfriends.ui.theme.StickerSurface
-import com.staninna.flowerfriends.ui.theme.StickerTextField
+import io.github.g00fy2.quickie.QRResult
+import io.github.g00fy2.quickie.ScanCustomCode
+import io.github.g00fy2.quickie.config.ScannerConfig
 
 /**
  * Dialog for the Meet Confirmation feature.
@@ -104,7 +113,11 @@ private fun PairingSection(
     bloomId: Long,
     pairingState: PairingState,
 ) {
-    var scannedText by remember { mutableStateOf("") }
+    val scanLauncher = rememberLauncherForActivityResult(ScanCustomCode()) { result ->
+        if (result is QRResult.QRSuccess) {
+            viewModel.completePairing(bloomId, result.content.rawValue ?: "")
+        }
+    }
 
     Text(
         text = "Pair devices to enable verified meetings.\n\n" +
@@ -117,40 +130,25 @@ private fun PairingSection(
     )
 
     Spacer(Modifier.height(16.dp))
-    StickerSectionTitle(eyebrow = "Step 1", title = "Your pairing QR data")
+    StickerSectionTitle(eyebrow = "Step 1", title = "Your pairing QR")
     Spacer(Modifier.height(8.dp))
 
     val pairingPayload = remember { viewModel.pairingPayload() }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, BlossomPalette.outline, RoundedCornerShape(8.dp))
-            .background(Color.White, RoundedCornerShape(8.dp))
-            .padding(12.dp),
-    ) {
-        Text(
-            text = pairingPayload,
-            style = MaterialTheme.typography.bodySmall,
-            color = Ink,
-        )
-    }
+    QRCodeDisplay(pairingPayload)
 
-    Spacer(Modifier.height(16.dp))
-    StickerSectionTitle(eyebrow = "Step 2", title = "Paste their pairing QR data")
+    Spacer(Modifier.height(24.dp))
+    StickerSectionTitle(eyebrow = "Step 2", title = "Scan their QR")
     Spacer(Modifier.height(8.dp))
 
-    StickerTextField(
-        value = scannedText,
-        onValueChange = { scannedText = it },
-        label = "Scanned pairing payload",
-        modifier = Modifier.fillMaxWidth(),
-    )
-
-    Spacer(Modifier.height(12.dp))
-
     StickerButton(
-        text = "Complete Pairing",
-        onClick = { viewModel.completePairing(bloomId, scannedText) },
+        text = "Scan QR Code",
+        onClick = {
+            scanLauncher.launch(
+                ScannerConfig.build {
+                    setOverlayStringRes(R.string.scan_pairing_qr)
+                }
+            )
+        },
         modifier = Modifier.fillMaxWidth(),
     )
 
@@ -174,7 +172,12 @@ private fun PairedSection(
     meetState: MeetState,
 ) {
     var meetPayload by remember { mutableStateOf<String?>(null) }
-    var scannedMeet by remember { mutableStateOf("") }
+
+    val scanLauncher = rememberLauncherForActivityResult(ScanCustomCode()) { result ->
+        if (result is QRResult.QRSuccess) {
+            viewModel.verifyMeeting(bloomId, result.content.rawValue ?: "")
+        }
+    }
 
     Text(
         text = "✅ Devices are paired",
@@ -186,53 +189,47 @@ private fun PairedSection(
 
     Spacer(Modifier.height(16.dp))
 
-    StickerSectionTitle(eyebrow = "Show", title = "Your meet QR data")
+    StickerSectionTitle(eyebrow = "Show", title = "Your meet QR")
     Spacer(Modifier.height(8.dp))
 
-    StickerButton(
-        text = if (meetPayload == null) "Generate Meet QR" else "Refresh Meet QR",
-        onClick = {
-            viewModel.generateMeetPayload(bloomId) { payload ->
-                meetPayload = payload
-            }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    )
-
-    if (meetPayload != null) {
-        Spacer(Modifier.height(8.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, BlossomPalette.outline, RoundedCornerShape(8.dp))
-                .background(Color.White, RoundedCornerShape(8.dp))
-                .padding(12.dp),
-        ) {
-            Text(
-                text = meetPayload!!,
-                style = MaterialTheme.typography.bodySmall,
-                color = Ink,
-            )
-        }
+    if (meetPayload == null) {
+        StickerButton(
+            text = "Generate Meet QR",
+            onClick = {
+                viewModel.generateMeetPayload(bloomId) { payload ->
+                    meetPayload = payload
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    } else {
+        QRCodeDisplay(meetPayload!!)
+        Spacer(Modifier.height(12.dp))
+        StickerButton(
+            text = "Refresh Meet QR",
+            onClick = {
+                viewModel.generateMeetPayload(bloomId) { payload ->
+                    meetPayload = payload
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(24.dp))
 
-    StickerSectionTitle(eyebrow = "Scan", title = "Paste their meet QR data")
+    StickerSectionTitle(eyebrow = "Scan", title = "Scan their meet QR")
     Spacer(Modifier.height(8.dp))
 
-    StickerTextField(
-        value = scannedMeet,
-        onValueChange = { scannedMeet = it },
-        label = "Scanned meet payload",
-        modifier = Modifier.fillMaxWidth(),
-    )
-
-    Spacer(Modifier.height(12.dp))
-
     StickerButton(
-        text = "Verify Meeting",
-        onClick = { viewModel.verifyMeeting(bloomId, scannedMeet) },
+        text = "Scan Meet QR",
+        onClick = {
+            scanLauncher.launch(
+                ScannerConfig.build {
+                    setOverlayStringRes(R.string.scan_meet_qr)
+                }
+            )
+        },
         modifier = Modifier.fillMaxWidth(),
     )
 
@@ -260,4 +257,29 @@ private fun PairedSection(
         modifier = Modifier.fillMaxWidth(),
         containerColor = Color.Red.copy(alpha = 0.15f),
     )
+}
+
+@Composable
+private fun QRCodeDisplay(content: String) {
+    val bitmap = remember(content) { QRCodeGenerator.generate(content, 512) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(0.8f)
+            .aspectRatio(1f)
+            .border(2.dp, BlossomPalette.outline, RoundedCornerShape(12.dp))
+            .background(Color.White, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "QR Code",
+                modifier = Modifier.fillMaxWidth(),
+                contentScale = ContentScale.Fit,
+            )
+        } else {
+            Text("Failed to generate QR", color = Color.Red)
+        }
+    }
 }

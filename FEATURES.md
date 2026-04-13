@@ -182,7 +182,7 @@ Optional per-bloom feature for cryptographically verified in-person meetings.
 
 Pairing:
 - Each device has a persistent ECDSA signing keypair and device ID.
-- Pairing is fully offline via QR exchange of public keys.
+- Pairing is fully offline via QR scan exchange of public keys.
 - One bloom pairs with one device (1:1 mapping for MVP).
 - Pairing can be revoked, which also deletes verified meeting history for that bloom.
 
@@ -190,7 +190,7 @@ Meet confirmation flow:
 - Paired blooms show a "Verify meet" button in the Fertilize tab.
 - Tapping opens a dialog to generate and scan meet QR codes.
 - Each device generates a rotating signed QR containing version, purpose, signer device ID, peer device ID, time bucket, nonce, and signature.
-- Time bucket size is 30 seconds. Default allowed drift is 300 seconds (configurable).
+- Scanning is handled via an integrated camera scanner.
 - Both users must scan each other's QR locally during the same encounter.
 
 Verification checks:
