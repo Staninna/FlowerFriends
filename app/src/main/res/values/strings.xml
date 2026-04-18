@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">FlowerFriends</string>
+    <string name="scan_pairing_qr">Scan your friend\'s pairing QR code</string>
+    <string name="scan_meet_qr">Scan your friend\'s meet QR code</string>
 </resources>

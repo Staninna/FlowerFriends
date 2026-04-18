@@ -75,6 +75,7 @@ internal fun CareDialog(
     onSavePlan: (String, String) -> Unit,
     onClearPlan: () -> Unit,
     onCompleteHangout: (String) -> Unit,
+    onOpenMeetConfirmation: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var tab by rememberSaveable(bloom.id) { mutableStateOf("water") }
@@ -405,6 +406,15 @@ internal fun CareDialog(
                                     containerColor = Color(0xFFDDF5D6),
                                 )
                             }
+
+                            if (onOpenMeetConfirmation != null) {
+                                HorizontalDivider(color = BlossomPalette.subtleStroke, thickness = 2.dp)
+                                StickerButton(
+                                    text = "Verify meet \uD83D\uDD10",
+                                    onClick = onOpenMeetConfirmation,
+                                    containerColor = Color(0xFFE8E0F5),
+                                )
+                            }
                         }
                     }
 
@@ -572,6 +582,7 @@ private val InteractionType.label: String
         InteractionType.HUNG_OUT -> "Hung out"
         InteractionType.SENT_MEME -> "Sent meme"
         InteractionType.CUSTOM -> "Custom"
+        InteractionType.VERIFIED_IN_PERSON -> "Verified meet"
     }
 
 private val CareCloudColor = Color(0xFFFFFCF4)

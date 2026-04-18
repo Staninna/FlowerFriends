@@ -176,6 +176,44 @@ Notification-specific behavior:
 - Deleting bloom cascades and deletes its interactions.
 - App backup/data extraction left enabled through Android backup config files.
 
+## Meet Confirmation
+
+Optional per-bloom feature for cryptographically verified in-person meetings.
+
+Pairing:
+- Each device has a persistent ECDSA signing keypair and device ID.
+- Pairing is fully offline via QR scan exchange of public keys.
+- One bloom pairs with one device (1:1 mapping for MVP).
+- Pairing can be revoked, which also deletes verified meeting history for that bloom.
+
+Meet confirmation flow:
+- Paired blooms show a "Verify meet" button in the Fertilize tab.
+- Tapping opens a dialog to generate and scan meet QR codes.
+- Each device generates a rotating signed QR containing version, purpose, signer device ID, peer device ID, time bucket, nonce, and signature.
+- Scanning is handled via an integrated camera scanner.
+- Both users must scan each other's QR locally during the same encounter.
+
+Verification checks:
+- Peer is paired.
+- Signer device matches trusted peer.
+- Peer device target matches local device.
+- Signature is valid (ECDSA with SHA-256).
+- Timestamp is within allowed drift.
+- Nonce has not been used before.
+
+On successful verification:
+- Stores a local verified meeting proof.
+- Updates bloom `lastInPersonAt`.
+- Logs a `VERIFIED_IN_PERSON` interaction visible in timeline.
+
+Manual in-person logging remains available alongside verified meets.
+
+Non-goals:
+- No anti-screenshot resistance.
+- No challenge-response protocol.
+- No backend, cloud sync, or multi-device support.
+- Android only.
+
 ## Permissions
 
 Declared permissions:
